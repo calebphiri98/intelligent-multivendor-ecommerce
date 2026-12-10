@@ -1,3 +1,4 @@
+import { reviewRouter } from './reviews/routes.js';
 import { fulfilmentRouter } from './fulfilment/routes.js';
 import express from 'express';
 import { paymentRouter, paymentWebhook } from './payments/routes.js';
@@ -15,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService, reviewService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -54,6 +55,7 @@ export function createApp({ origins, checkDatabase, authService, sellerService, 
     app.use('/api/v1/seller/products', sellerImageRouter(authService,imageService));
     app.use('/api/v1/admin/products', adminImageRouter(authService,imageService));
   }
+  if (reviewService) app.use('/api/v1', reviewRouter(authService,reviewService));
   if (catalogueService) app.use('/api/v1', publicCatalogueRouter(catalogueService));
   if (authService && catalogueService) {
     app.use('/api/v1/seller/products', sellerCatalogueRouter(authService,catalogueService));
