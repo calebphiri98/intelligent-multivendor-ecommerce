@@ -15,25 +15,29 @@ import { shoppingRouter } from './shopping/routes.js';
 import { inventoryRouter } from './inventory/routes.js';
 import { AuthError } from './auth/security.js';
 import helmet from 'helmet';
+import { apiGuard } from './middleware/api-guard.js';
 import cors from 'cors';
 import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService, reviewService, notificationService, supportService, reportingService, behaviourService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService, reviewService, notificationService, supportService, reportingService, behaviourService, securityOptions }) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', false);
   app.use((req, res, next) => {
     req.id = randomUUID();
     res.set('X-Request-ID', req.id);
+    res.set('Cache-Control', 'no-store');
     next();
   });
   app.use(helmet());
-  app.use(cors({ origin(origin, callback) {
+  app.use(cors({ exposedHeaders: ['Retry-After','X-Request-ID'], origin(origin, callback) {
     if (!origin || origins.includes(origin)) return callback(null, true);
     const error = new Error('Origin not allowed'); error.code = 'ORIGIN_DENIED';
     callback(error);
   } }));
+  app.use('/api/v1', apiGuard(securityOptions));
   if (paymentService) {
     app.use('/api/v1/payments/paychangu/webhook',paymentWebhook(paymentService));
     app.get('/api/v1/payments/paychangu/return', (_req,res)=>res.set('Cache-Control','no-store').type('text').send('Return to the marketplace and verify your payment. This page does not confirm payment.'));
