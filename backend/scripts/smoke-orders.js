@@ -27,7 +27,7 @@ try{
  await place(quote,b,409);assert.equal((await call('/buyer/cart','GET',undefined,b)).items.length,2);
  assert.equal((await call(`/seller/products/${p.id}/skus`,'GET',undefined,s1)).items[0].stock,5);
  await call(`/seller/products/${q.id}/skus/${l}/stock`,'POST',{expectedStock:0,newStock:5,reason:'Restore test stock'},s2);
- const created=await place(quote);const o=created.order;assert.equal(created.replayed,false);assert.equal(o.groups.length,2);assert.equal(o.original_total,'21000.00');assert.equal(o.payments[0].status,'pending');assert.equal(o.payments[0].method,'demo');
+ const created=await place(quote);const o=created.order;assert.equal(created.replayed,false);assert.equal(o.groups.length,2);assert.equal(o.original_total,'21000.00');assert.equal(o.payments[0].status,'pending');assert.equal(o.payments[0].method,'paychangu');
  assert.equal((await call('/buyer/cart','GET',undefined,b)).items.length,0);
  const replay=await place({...quote,lines:[...quote.lines].reverse()},b,200);assert.equal(replay.order.id,o.id);assert.equal(replay.replayed,true);
  await place({...quote,fulfillment:'collection'},b,409);
