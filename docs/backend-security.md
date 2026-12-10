@@ -1,0 +1,13 @@
+# Backend security and integration (Module 12)
+
+Apply to the Module 11 baseline, after migrations 1–15. No migration, new package, payment key changes or business-data changes. Only `app.js` is replaced; review its diff before committing. Existing CORS allowlist, Helmet, role middleware, auth throttles, raw payment webhook and body size limits stay in place.
+
+## Hardening
+- All responses default to `Cache-Control: no-store` (including errors). This intentionally also disables public API caching for now.
+- Ordinary API traffic: 600 requests/minute per direct peer IP. PayChangu webhook: independent 300/minute per peer. Fixed windows; 10,000 tracked peers per lane; expired entries reclaimed when full. 429 includes Retry-After; full active maps fail with 503. CORS exposes Retry-After and X-Request-ID to permitted origins. Compressed incoming API bodies are rejected with 415. Existing raw image and webhook limits remain.
+- Express does not trust forwarding headers. This is suitable for local development/direct connections only. Behind a reverse proxy, many users could share a budget; establish the verified proxy topology and distributed rate limiting before deployment. The fixed-window in-memory limiter resets on restart and is not a DDoS solution. Do not turn on unconditional trust proxy.
+
+## Verification
+From backend: `npm run db:check`, `npm test` (119 prior + 10 new expected), `node scripts/audit-db-security.js`, `npm audit --omit=dev` and `npm audit`. The privilege audit uses the restricted runtime connection in `.env`, read-only transaction, metadata only, no customer data. It tests expected access, selected sensitive table privileges, direct role escalation and PUBLIC security-definer access. It does not prove every database function enforces ownership; do not automatically revoke or grant permissions on failure. Inspect results and fix narrowly. Run all outstanding rollback tests individually in the development Neon SQL editor as owner. They are not executed by npm test; use only the development database and check each success notice. Some depend on existing synthetic order fixtures. Do not rerun payment smoke tests to manufacture new orders unnecessarily.
+
+The ten new tests cover six isolated middleware tests and four HTTP assembly tests using fake services. They do not call PayChangu or transfer money. Real end-to-end tests, dependency audit review, cloud storage, public webhook, refund/reconciliation/settlement, rate-limit deployment configuration, private production DB, test/live isolation and data retention remain release gates. No claim of penetration-test certification or production readiness.
