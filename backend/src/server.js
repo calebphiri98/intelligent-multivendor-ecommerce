@@ -1,3 +1,4 @@
+import { createReportingService } from './reporting/service.js';
 import { createSupportService } from './support/service.js';
 import { createNotificationService } from './notifications/service.js';
 import { createReviewService } from './reviews/service.js';
@@ -25,8 +26,8 @@ try {
   console.log(`Database connected; marketplace migration ${result.migration} verified`);
   const checkDatabase = async () => {
     const base = await verifyDatabase(pool);
-    const {rows} = await pool.query('SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13)');
-    if (rows.length !== 12) throw new Error('Migrations 2–13 required');
+    const {rows} = await pool.query('SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14)');
+    if (rows.length !== 13) throw new Error('Migrations 2–14 required');
     return base;
   };
   await checkDatabase();
@@ -37,7 +38,7 @@ try {
   else console.log('Image storage configured for local Firebase emulator');
   const payConfig = paymentConfig();
   console.log(payConfig ? `PayChangu configured (${payConfig.mode})` : "PayChangu disabled: configure server environment");
-  const app = createApp({ origins: config.origins, checkDatabase, authService: createAuthService(pool,{sendReset}), sellerService: createSellerService(pool), catalogueService, inventoryService: createInventoryService(pool), shoppingService: createShoppingService(pool), orderService: createOrderService(pool), paymentService: createPaymentService(pool,payConfig), fulfilmentService: createFulfilmentService(pool,config.mode === 'production' ? 'live' : 'test'), supportService: createSupportService(pool,config.mode === 'production' ? 'live' : 'test'), notificationService: createNotificationService(pool,config.mode === 'production' ? 'live' : 'test'), reviewService: createReviewService(pool,config.mode === 'production' ? 'live' : 'test'), imageService: createImageService(pool,catalogueService,storage) });
+  const app = createApp({ origins: config.origins, checkDatabase, authService: createAuthService(pool,{sendReset}), sellerService: createSellerService(pool), catalogueService, inventoryService: createInventoryService(pool), shoppingService: createShoppingService(pool), orderService: createOrderService(pool), paymentService: createPaymentService(pool,payConfig), fulfilmentService: createFulfilmentService(pool,config.mode === 'production' ? 'live' : 'test'), reportingService: createReportingService(pool,config.mode === 'production' ? 'live' : 'test'), supportService: createSupportService(pool,config.mode === 'production' ? 'live' : 'test'), notificationService: createNotificationService(pool,config.mode === 'production' ? 'live' : 'test'), reviewService: createReviewService(pool,config.mode === 'production' ? 'live' : 'test'), imageService: createImageService(pool,catalogueService,storage) });
   const server = app.listen(config.port, config.host, () => console.log(`Marketplace API running at http://${config.host}:${config.port}/api/v1`));
   server.on('error', async error => {
     console.error('HTTP startup failed', { code: error.code ?? 'UNKNOWN' });
@@ -55,7 +56,7 @@ try {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 } catch (error) {
-  console.error('Startup failed. Check backend/.env, Neon connectivity and migrations 1–13; check optional SMTP settings.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
+  console.error('Startup failed. Check backend/.env, Neon connectivity and migrations 1–14; check optional SMTP settings.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
   if (pool) await pool.end();
   process.exitCode = 1;
 }
