@@ -1,4 +1,5 @@
 import express from 'express';
+import { paymentRouter, paymentWebhook } from './payments/routes.js';
 import { authRouter } from './auth/routes.js';
 import { sellerRouter, adminSellerRouter } from './sellers/routes.js';
 import { publicCatalogueRouter, sellerCatalogueRouter, adminCatalogueRouter } from './catalogue/routes.js';
@@ -13,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -27,10 +28,15 @@ export function createApp({ origins, checkDatabase, authService, sellerService, 
     const error = new Error('Origin not allowed'); error.code = 'ORIGIN_DENIED';
     callback(error);
   } }));
+  if (paymentService) {
+    app.use('/api/v1/payments/paychangu/webhook',paymentWebhook(paymentService));
+    app.get('/api/v1/payments/paychangu/return', (_req,res)=>res.set('Cache-Control','no-store').type('text').send('Return to the marketplace and verify your payment. This page does not confirm payment.'));
+  }
   app.use(express.json({ limit: '100kb' }));
   app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
   app.use('/api/v1/health', healthRouter(checkDatabase));
   if (authService) app.use('/api/v1/auth', authRouter(authService));
+  if (authService && paymentService) for (const role of ['buyer','admin']) app.use(`/api/v1/${role}`,paymentRouter(authService,paymentService,role));
   if (authService && orderService) for (const role of ['buyer','seller','admin']) app.use(`/api/v1/${role}`,orderRouter(authService,orderService,role));
   if (authService && shoppingService) app.use('/api/v1/buyer', shoppingRouter(authService,shoppingService));
   if (authService && sellerService) {
