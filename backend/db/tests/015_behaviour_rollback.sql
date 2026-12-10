@@ -1,0 +1,51 @@
+-- DEVELOPMENT ONLY: uses existing sandbox fixture, no new payment. All changes roll back.
+BEGIN;
+SET LOCAL search_path=marketplace,pg_catalog;
+DO $$
+DECLARE b uuid; outsider uuid; a uuid; item uuid; prod uuid; target uuid; cat uuid; run uuid; req uuid:=gen_random_uuid(); rid uuid; x jsonb; oid uuid:='df8da175-84c3-45fb-82b0-615020200bf0';
+BEGIN
+ SELECT o.buyer_id,i.id,i.product_id INTO STRICT b,item,prod FROM orders o JOIN users u ON u.id=o.buyer_id JOIN seller_orders g ON g.order_id=o.id JOIN order_items i ON i.seller_order_id=g.id WHERE o.id=oid AND u.email LIKE 'paychangu-buyer-%@example.invalid' AND i.product_name LIKE 'Sandbox item %' AND g.status='delivered';
+ IF NOT fulfilment_paid(oid,'test') OR EXISTS(SELECT 1 FROM product_reviews WHERE order_item_id=item) THEN RAISE EXCEPTION 'Expected eligible unreviewed sandbox fixture'; END IF;
+ SELECT id INTO STRICT outsider FROM users WHERE email LIKE 'paychangu-buyer-%@example.invalid' AND id<>b AND is_active_role(id,'buyer') LIMIT 1;
+ SELECT id INTO STRICT a FROM users WHERE is_active_role(id,'admin') LIMIT 1;
+ SELECT id,category_id INTO target,cat FROM public_catalogue_products ORDER BY (id=prod) DESC,id LIMIT 1;
+ IF target IS NULL THEN RAISE EXCEPTION 'Need a publicly visible development product'; END IF;
+ -- Reset only synthetic buyer consent and data, restored by rollback.
+ PERFORM shopping_write(b,'privacy',NULL,NULL,false);
+ PERFORM shopping_write(outsider,'privacy',NULL,NULL,false);
+ IF record_interaction(b,'test','view',req,target,NULL,NULL)->>'reason' IS DISTINCT FROM 'consent_disabled' THEN RAISE EXCEPTION 'Consent guard failed'; END IF;
+ PERFORM shopping_write(b,'privacy',NULL,NULL,true);
+ PERFORM shopping_write(outsider,'privacy',NULL,NULL,true);
+ x:=record_interaction(b,'test','view',req,target,NULL,NULL);
+ IF x->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'View not recorded'; END IF;
+ IF record_interaction(b,'test','view',req,target,NULL,NULL)->>'reason' IS DISTINCT FROM 'duplicate' THEN RAISE EXCEPTION 'Retry not deduplicated'; END IF;
+ BEGIN PERFORM record_interaction(b,'test','search',req,NULL,cat,NULL); RAISE EXCEPTION 'Conflicting retry accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ IF record_interaction(b,'test','search',gen_random_uuid(),NULL,cat,NULL)->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Search missing'; END IF;
+ IF record_interaction(b,'live','view',req,target,NULL,NULL)->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Mode-specific ID failed'; END IF;
+ BEGIN PERFORM record_interaction(a,'test','view',gen_random_uuid(),target,NULL,NULL); RAISE EXCEPTION 'Admin tracking accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM record_interaction(b,'test','purchase',gen_random_uuid(),target,NULL,NULL); RAISE EXCEPTION 'Forged purchase accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ INSERT INTO recommendation_runs(buyer_id,algorithm,model_version,event_mode) VALUES(b,'fixture','test-only','test') RETURNING id INTO run;
+ INSERT INTO recommendation_items(run_id,product_id,rank,score) VALUES(run,target,1,1);
+ BEGIN PERFORM record_interaction(outsider,'test','recommendation_click',gen_random_uuid(),target,NULL,run); RAISE EXCEPTION 'Foreign run accepted'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ BEGIN PERFORM record_interaction(b,'live','recommendation_click',gen_random_uuid(),target,NULL,run); RAISE EXCEPTION 'Foreign mode accepted'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ IF record_interaction(b,'test','recommendation_impression',gen_random_uuid(),target,NULL,run)->>'recorded' IS DISTINCT FROM 'true' OR record_interaction(b,'test','recommendation_click',gen_random_uuid(),target,NULL,run)->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Feedback missing'; END IF;
+ IF record_interaction(b,'test','recommendation_click',gen_random_uuid(),target,NULL,run)->>'reason' IS DISTINCT FROM 'duplicate' THEN RAISE EXCEPTION 'Run feedback duplicated'; END IF;
+ x:=review_write(b,'test',item,5,'Synthetic rating signal',false); rid:=(x->>'id')::uuid;
+ IF EXISTS(SELECT 1 FROM rating_signals WHERE review_id=rid) THEN RAISE EXCEPTION 'Pending review captured'; END IF;
+ PERFORM review_moderate(a,'test',rid,'pending','published','Synthetic review moderation');
+ IF NOT EXISTS(SELECT 1 FROM rating_signals WHERE review_id=rid AND buyer_id=b AND rating=5 AND event_mode='test') THEN RAISE EXCEPTION 'Published rating missing'; END IF;
+ PERFORM review_write(b,'test',item,4,'Edited synthetic rating',true);
+ IF EXISTS(SELECT 1 FROM rating_signals WHERE review_id=rid) THEN RAISE EXCEPTION 'Edited pending rating retained'; END IF;
+ PERFORM review_moderate(a,'test',rid,'pending','published','Synthetic review moderation');
+ IF NOT EXISTS(SELECT 1 FROM rating_signals WHERE review_id=rid AND rating=4) THEN RAISE EXCEPTION 'Updated rating missing'; END IF;
+ INSERT INTO user_interactions(buyer_id,event_type,product_id,category_id,event_mode,client_event_id) SELECT b,'view',target,cat,'test',gen_random_uuid() FROM generate_series(1,120);
+ IF record_interaction(b,'test','view',gen_random_uuid(),target,NULL,NULL)->>'reason' IS DISTINCT FROM 'rate_limited' THEN RAISE EXCEPTION 'Rate guard failed'; END IF;
+ PERFORM shopping_write(b,'privacy',NULL,NULL,false);
+ IF EXISTS(SELECT 1 FROM user_interactions WHERE buyer_id=b) OR EXISTS(SELECT 1 FROM recommendation_runs WHERE buyer_id=b) OR EXISTS(SELECT 1 FROM rating_signals WHERE buyer_id=b) OR NOT EXISTS(SELECT 1 FROM product_reviews WHERE id=rid) OR NOT fulfilment_paid(oid,'test') THEN RAISE EXCEPTION 'Consent purge failed or operational records lost'; END IF;
+ PERFORM shopping_write(b,'privacy',NULL,NULL,true);
+ IF EXISTS(SELECT 1 FROM rating_signals WHERE buyer_id=b) THEN RAISE EXCEPTION 'Historical rating restored after opt-in'; END IF;
+ IF has_table_privilege('marketplace_api','marketplace.rating_signals','SELECT') OR has_table_privilege('marketplace_api','marketplace.rating_signals','INSERT') OR NOT has_function_privilege('marketplace_api','marketplace.record_interaction(uuid,text,text,uuid,uuid,uuid,uuid)','EXECUTE') THEN RAISE EXCEPTION 'Runtime permission check failed'; END IF;
+ RAISE NOTICE 'PASS: behavioural consent, deduplication, mode and run isolation, ratings, rate limiting and opt-out purge';
+END $$;
+SELECT 'PASS: behavioural rollback checks' AS result;
+ROLLBACK;
