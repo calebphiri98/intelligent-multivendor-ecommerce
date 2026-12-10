@@ -1,0 +1,54 @@
+-- DEVELOPMENT ONLY: synthetic transaction, no PayChangu API call and no real payment.
+BEGIN;
+SET LOCAL search_path=marketplace,pg_catalog;
+DO $$
+DECLARE a uuid; b uuid:=gen_random_uuid(); s uuid:=gen_random_uuid(); sid uuid; cid uuid; pid uuid; sku uuid; addr uuid; oid uuid; gid uuid; item uuid; rid uuid; nid uuid; ref text; x jsonb; stamp text; suffix text:=gen_random_uuid()::text;
+BEGIN
+ SELECT id INTO STRICT a FROM users WHERE is_active_role(id,'admin') ORDER BY created_at LIMIT 1;
+ INSERT INTO users(id,email,password_hash,full_name) VALUES(b,'notif-buyer-'||suffix||'@example.invalid',repeat('x',64),'Synthetic buyer'),(s,'notif-seller-'||suffix||'@example.invalid',repeat('x',64),'Synthetic seller');
+ INSERT INTO user_roles(user_id,role_code) VALUES(b,'buyer'),(s,'seller');
+ INSERT INTO buyer_profiles(user_id) VALUES(b);
+ INSERT INTO seller_profiles(user_id,business_name,slug,district) VALUES(s,'Synthetic notification seller','notif-'||suffix,'Blantyre') RETURNING id INTO sid;
+ IF NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=a AND entity_id=sid AND kind='seller_application') THEN RAISE EXCEPTION 'Missing application notification'; END IF;
+ UPDATE seller_profiles SET status='approved',reviewed_by=a,reviewed_at=now() WHERE id=sid;
+ UPDATE seller_profiles SET status='approved' WHERE id=sid;
+ IF (SELECT count(*) FROM notifications WHERE user_id=s AND entity_id=sid AND kind='seller_status')<>1 THEN RAISE EXCEPTION 'Seller notification missing or duplicated'; END IF;
+ INSERT INTO categories(name,slug) VALUES('Synthetic notification category','notif-'||suffix) RETURNING id INTO cid;
+ INSERT INTO products(seller_id,category_id,name,slug) VALUES(sid,cid,'Synthetic notification product','notif-'||suffix) RETURNING id INTO pid;
+ INSERT INTO product_skus(product_id,sku_code,price,stock) VALUES(pid,'NOTIF',1000,5) RETURNING id INTO sku;
+ UPDATE products SET status='pending' WHERE id=pid;
+ UPDATE products SET status='published',reviewed_by=a,reviewed_at=now() WHERE id=pid;
+ IF NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=a AND entity_id=pid AND kind='product_review') OR NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=s AND entity_id=pid AND kind='product_status') THEN RAISE EXCEPTION 'Product notifications missing'; END IF;
+ INSERT INTO addresses(buyer_id,recipient,phone,district,city_or_area,address_line) VALUES(b,'Synthetic','0990000000','Blantyre','Limbe','Test only') RETURNING id INTO addr;
+ INSERT INTO carts(buyer_id) VALUES(b) ON CONFLICT DO NOTHING;
+ INSERT INTO cart_items(buyer_id,sku_id,quantity) VALUES(b,sku,1);
+ oid:=checkout(b,gen_random_uuid(),addr,'demo','delivery');
+ SELECT id INTO STRICT gid FROM seller_orders WHERE order_id=oid;
+ SELECT id INTO STRICT item FROM order_items WHERE seller_order_id=gid;
+ x:=paychangu_prepare(b,oid,'notification-rollback','test');ref:=x->>'txRef';
+ -- Simulate the trusted service's confirmed response in a rollback-only fixture.
+ PERFORM paychangu_confirm(ref,'notification-rollback','test',1000,'MWK');
+ PERFORM paychangu_confirm(ref,'notification-rollback','test',1000,'MWK');
+ IF (SELECT count(*) FROM notifications WHERE user_id=b AND entity_id=oid AND kind='payment_confirmed')<>1 OR (SELECT count(*) FROM notifications WHERE user_id=s AND entity_id=gid AND kind='paid_order')<>1 THEN RAISE EXCEPTION 'Payment notification missing or duplicated'; END IF;
+ SELECT id INTO STRICT nid FROM notifications WHERE user_id=b AND entity_id=oid AND kind='payment_confirmed';
+ IF (notification_read(b,'test',true,50,0)->>'unreadCount')::int<>1 OR (notification_read(b,'live',false,50,0)->>'unreadCount')::int<>0 THEN RAISE EXCEPTION 'Unread or mode isolation failed'; END IF;
+ BEGIN PERFORM notification_mark_read(s,'test',nid,false); RAISE EXCEPTION 'Ownership guard failed'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ BEGIN PERFORM notification_mark_read(b,'live',nid,false); RAISE EXCEPTION 'Mode guard failed'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ x:=notification_mark_read(b,'test',nid,false);stamp:=x->>'read_at';
+ IF stamp IS NULL OR notification_mark_read(b,'test',nid,false)->>'read_at' IS DISTINCT FROM stamp THEN RAISE EXCEPTION 'Idempotent read failed'; END IF;
+ IF (notification_read(b,'test',true,50,0)->>'unreadCount')::int<>0 THEN RAISE EXCEPTION 'Unread count not updated'; END IF;
+ PERFORM change_fulfilment(s,'seller',gid,'test','pending','confirmed',NULL,NULL,NULL);
+ PERFORM change_fulfilment(s,'seller',gid,'test','confirmed','processing',NULL,NULL,NULL);
+ PERFORM change_fulfilment(s,'seller',gid,'test','processing','ready',NULL,NULL,NULL);
+ PERFORM change_fulfilment(s,'seller',gid,'test','ready','dispatched',NULL,'Synthetic carrier','TEST-ONLY');
+ PERFORM change_fulfilment(b,'buyer',gid,'test','dispatched','delivered',NULL,NULL,NULL);
+ IF (SELECT count(*) FROM notifications WHERE user_id=b AND entity_id=gid AND kind='order_status')<>5 OR NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=s AND entity_id=gid AND kind='order_delivered') THEN RAISE EXCEPTION 'Fulfilment notifications missing'; END IF;
+ x:=review_write(b,'test',item,5,'Synthetic notification review',false);rid:=(x->>'id')::uuid;
+ PERFORM review_moderate(a,'test',rid,'pending','published','Synthetic moderation');
+ IF NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=a AND entity_id=rid AND kind='review_pending' AND payment_mode='test') OR NOT EXISTS(SELECT 1 FROM notifications WHERE user_id=b AND entity_id=rid AND kind='review_status' AND payment_mode='test') THEN RAISE EXCEPTION 'Review notifications missing'; END IF;
+ x:=notification_mark_read(b,'test',NULL,true);
+ IF (x->>'updated')::int<>6 OR (notification_read(b,'test',true,50,0)->>'unreadCount')::int<>0 OR (notification_read(s,'test',true,50,0)->>'unreadCount')::int=0 THEN RAISE EXCEPTION 'Mark all isolation failed'; END IF;
+ IF has_table_privilege('marketplace_api','marketplace.notifications','INSERT') OR has_table_privilege('marketplace_api','marketplace.notifications','SELECT') OR has_function_privilege('marketplace_api','marketplace.notify_user(uuid,text,text,text,text,uuid,text)','EXECUTE') THEN RAISE EXCEPTION 'Excess API privileges'; END IF;
+END $$;
+SELECT 'PASS: notification events, recipients, mode isolation, idempotency and read state' AS result;
+ROLLBACK;
