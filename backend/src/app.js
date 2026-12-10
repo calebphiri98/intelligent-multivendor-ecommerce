@@ -1,4 +1,4 @@
-import { categoryRequestRouter } from './category-requests/routes.js';
+import { registerCategoryRoutes } from './category-requests/routes.js';
 import { behaviourRouter } from './behaviour/routes.js';
 import { reportingRouter } from './reporting/routes.js';
 import { supportRouter } from './support/routes.js';
@@ -47,7 +47,7 @@ export function createApp({ origins, checkDatabase, authService, sellerService, 
   app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
   app.use('/api/v1/health', healthRouter(checkDatabase));
   if (authService) app.use('/api/v1/auth', authRouter(authService));
-  if (authService && categoryRequestService) for (const role of ['seller','admin']) app.use(`/api/v1/${role}/category-requests`,categoryRequestRouter(authService,categoryRequestService,role==='admin'));
+  if (authService && categoryRequestService) registerCategoryRoutes(app, authService, categoryRequestService);
   if (authService && behaviourService) app.use('/api/v1/buyer/interactions',behaviourRouter(authService,behaviourService));
   if (authService && reportingService) for (const role of ['admin','seller']) app.use(`/api/v1/${role}/reports`, reportingRouter(authService,reportingService,role));
   if (authService && supportService) app.use('/api/v1/support',supportRouter(authService,supportService));

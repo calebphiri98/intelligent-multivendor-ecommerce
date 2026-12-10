@@ -28,8 +28,8 @@ try {
   console.log(`Database connected; marketplace migration ${result.migration} verified`);
   const checkDatabase = async () => {
     const base = await verifyDatabase(pool);
-    const {rows} = await pool.query('SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16)');
-    if (rows.length !== 15) throw new Error('Migrations 2–16 required');
+    const {rows} = await pool.query('SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17)');
+    if (rows.length !== 16) throw new Error('Migrations 2–17 required');
     return base;
   };
   await checkDatabase();
@@ -58,7 +58,7 @@ try {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 } catch (error) {
-  console.error('Startup failed. Check backend/.env, Neon connectivity and migrations 1–16; check optional SMTP settings.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
+  console.error('Startup failed. Check backend/.env, Neon connectivity and migrations 1–17; check optional SMTP settings.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
   if (pool) await pool.end();
   process.exitCode = 1;
 }
