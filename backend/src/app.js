@@ -3,6 +3,7 @@ import { authRouter } from './auth/routes.js';
 import { sellerRouter, adminSellerRouter } from './sellers/routes.js';
 import { publicCatalogueRouter, sellerCatalogueRouter, adminCatalogueRouter } from './catalogue/routes.js';
 import { publicImageRouter, sellerImageRouter, adminImageRouter } from './images/routes.js';
+import { orderRouter } from './orders/routes.js';
 import { shoppingRouter } from './shopping/routes.js';
 import { inventoryRouter } from './inventory/routes.js';
 import { AuthError } from './auth/security.js';
@@ -12,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -30,6 +31,7 @@ export function createApp({ origins, checkDatabase, authService, sellerService, 
   app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
   app.use('/api/v1/health', healthRouter(checkDatabase));
   if (authService) app.use('/api/v1/auth', authRouter(authService));
+  if (authService && orderService) for (const role of ['buyer','seller','admin']) app.use(`/api/v1/${role}`,orderRouter(authService,orderService,role));
   if (authService && shoppingService) app.use('/api/v1/buyer', shoppingRouter(authService,shoppingService));
   if (authService && sellerService) {
     app.use('/api/v1/sellers', sellerRouter(authService,sellerService));
