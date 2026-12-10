@@ -1,6 +1,7 @@
 import express from 'express';
 import { authRouter } from './auth/routes.js';
 import { sellerRouter, adminSellerRouter } from './sellers/routes.js';
+import { publicCatalogueRouter, sellerCatalogueRouter, adminCatalogueRouter } from './catalogue/routes.js';
 import { AuthError } from './auth/security.js';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -8,7 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -29,6 +30,11 @@ export function createApp({ origins, checkDatabase, authService, sellerService }
   if (authService && sellerService) {
     app.use('/api/v1/sellers', sellerRouter(authService,sellerService));
     app.use('/api/v1/admin/sellers', adminSellerRouter(authService,sellerService));
+  }
+  if (catalogueService) app.use('/api/v1', publicCatalogueRouter(catalogueService));
+  if (authService && catalogueService) {
+    app.use('/api/v1/seller/products', sellerCatalogueRouter(authService,catalogueService));
+    app.use('/api/v1/admin', adminCatalogueRouter(authService,catalogueService));
   }
   app.use((error, req, res, next) => {
     if (!(error instanceof AuthError) || res.headersSent) return next(error);
