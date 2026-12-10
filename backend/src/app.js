@@ -1,3 +1,4 @@
+import { notificationRouter } from './notifications/routes.js';
 import { reviewRouter } from './reviews/routes.js';
 import { fulfilmentRouter } from './fulfilment/routes.js';
 import express from 'express';
@@ -16,7 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService, reviewService }) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService, shoppingService, orderService, paymentService, fulfilmentService, reviewService, notificationService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -38,6 +39,7 @@ export function createApp({ origins, checkDatabase, authService, sellerService, 
   app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
   app.use('/api/v1/health', healthRouter(checkDatabase));
   if (authService) app.use('/api/v1/auth', authRouter(authService));
+  if (authService && notificationService) app.use('/api/v1/notifications',notificationRouter(authService,notificationService));
   if (authService && paymentService) for (const role of ['buyer','admin']) app.use(`/api/v1/${role}`,paymentRouter(authService,paymentService,role));
   if (authService && fulfilmentService) for (const role of ['buyer','seller','admin']) app.use(`/api/v1/${role}`,fulfilmentRouter(authService,fulfilmentService,role));
   if (authService && orderService) for (const role of ['buyer','seller','admin']) app.use(`/api/v1/${role}`,orderRouter(authService,orderService,role));
