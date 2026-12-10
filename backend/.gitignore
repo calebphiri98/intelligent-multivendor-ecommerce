@@ -4,3 +4,8 @@ node_modules/
 !.env.example
 coverage/
 *.log
+.firebase-data/
+.firebase/
+service-account*.json
+firebase-debug*.log
+*-debug.log
