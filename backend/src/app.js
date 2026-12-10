@@ -1,92 +1,55 @@
-import express from "express";
-import { authRouter } from "./auth/routes.js";
-import { sellerRouter, adminSellerRouter } from "./sellers/routes.js";
-import {
-  publicCatalogueRouter,
-  sellerCatalogueRouter,
-  adminCatalogueRouter,
-} from "./catalogue/routes.js";
-import {
-  publicImageRouter,
-  sellerImageRouter,
-  adminImageRouter,
-} from "./images/routes.js";
-import { AuthError } from "./auth/security.js";
-import helmet from "helmet";
-import cors from "cors";
-import { randomUUID } from "node:crypto";
-import { healthRouter } from "./routes/health.js";
-import { errorHandler, notFound } from "./middleware/errors.js";
+import express from 'express';
+import { authRouter } from './auth/routes.js';
+import { sellerRouter, adminSellerRouter } from './sellers/routes.js';
+import { publicCatalogueRouter, sellerCatalogueRouter, adminCatalogueRouter } from './catalogue/routes.js';
+import { publicImageRouter, sellerImageRouter, adminImageRouter } from './images/routes.js';
+import { inventoryRouter } from './inventory/routes.js';
+import { AuthError } from './auth/security.js';
+import helmet from 'helmet';
+import cors from 'cors';
+import { randomUUID } from 'node:crypto';
+import { healthRouter } from './routes/health.js';
+import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({
-  origins,
-  checkDatabase,
-  authService,
-  sellerService,
-  catalogueService,
-  imageService,
-}) {
+export function createApp({ origins, checkDatabase, authService, sellerService, catalogueService, imageService, inventoryService }) {
   const app = express();
-  app.disable("x-powered-by");
+  app.disable('x-powered-by');
   app.use((req, res, next) => {
     req.id = randomUUID();
-    res.set("X-Request-ID", req.id);
+    res.set('X-Request-ID', req.id);
     next();
   });
   app.use(helmet());
-  app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin || origins.includes(origin)) return callback(null, true);
-        const error = new Error("Origin not allowed");
-        error.code = "ORIGIN_DENIED";
-        callback(error);
-      },
-    }),
-  );
-  app.use(express.json({ limit: "100kb" }));
-  app.get("/api/v1", (_req, res) =>
-    res.json({ name: "Intelligent Marketplace API", version: "v1" }),
-  );
-  app.use("/api/v1/health", healthRouter(checkDatabase));
-  if (authService) app.use("/api/v1/auth", authRouter(authService));
+  app.use(cors({ origin(origin, callback) {
+    if (!origin || origins.includes(origin)) return callback(null, true);
+    const error = new Error('Origin not allowed'); error.code = 'ORIGIN_DENIED';
+    callback(error);
+  } }));
+  app.use(express.json({ limit: '100kb' }));
+  app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
+  app.use('/api/v1/health', healthRouter(checkDatabase));
+  if (authService) app.use('/api/v1/auth', authRouter(authService));
   if (authService && sellerService) {
-    app.use("/api/v1/sellers", sellerRouter(authService, sellerService));
-    app.use(
-      "/api/v1/admin/sellers",
-      adminSellerRouter(authService, sellerService),
-    );
+    app.use('/api/v1/sellers', sellerRouter(authService,sellerService));
+    app.use('/api/v1/admin/sellers', adminSellerRouter(authService,sellerService));
   }
-  if (imageService) app.use("/api/v1", publicImageRouter(imageService));
+  if (authService && inventoryService) {
+    app.use('/api/v1/seller/products', inventoryRouter(authService,inventoryService));
+    app.use('/api/v1/admin/products', inventoryRouter(authService,inventoryService,true));
+  }
+  if (imageService) app.use('/api/v1', publicImageRouter(imageService));
   if (authService && imageService) {
-    app.use(
-      "/api/v1/seller/products",
-      sellerImageRouter(authService, imageService),
-    );
-    app.use(
-      "/api/v1/admin/products",
-      adminImageRouter(authService, imageService),
-    );
+    app.use('/api/v1/seller/products', sellerImageRouter(authService,imageService));
+    app.use('/api/v1/admin/products', adminImageRouter(authService,imageService));
   }
-  if (catalogueService)
-    app.use("/api/v1", publicCatalogueRouter(catalogueService));
+  if (catalogueService) app.use('/api/v1', publicCatalogueRouter(catalogueService));
   if (authService && catalogueService) {
-    app.use(
-      "/api/v1/seller/products",
-      sellerCatalogueRouter(authService, catalogueService),
-    );
-    app.use(
-      "/api/v1/admin",
-      adminCatalogueRouter(authService, catalogueService),
-    );
+    app.use('/api/v1/seller/products', sellerCatalogueRouter(authService,catalogueService));
+    app.use('/api/v1/admin', adminCatalogueRouter(authService,catalogueService));
   }
   app.use((error, req, res, next) => {
     if (!(error instanceof AuthError) || res.headersSent) return next(error);
-    res
-      .status(error.status)
-      .json({
-        error: { code: error.code, message: error.message, requestId: req.id },
-      });
+    res.status(error.status).json({ error: { code: error.code, message: error.message, requestId: req.id } });
   });
   app.use(notFound);
   app.use(errorHandler);
