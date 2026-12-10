@@ -1,11 +1,13 @@
 import express from 'express';
+import { authRouter } from './auth/routes.js';
+import { AuthError } from './auth/security.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import { randomUUID } from 'node:crypto';
 import { healthRouter } from './routes/health.js';
 import { errorHandler, notFound } from './middleware/errors.js';
 
-export function createApp({ origins, checkDatabase }) {
+export function createApp({ origins, checkDatabase, authService }) {
   const app = express();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -22,6 +24,11 @@ export function createApp({ origins, checkDatabase }) {
   app.use(express.json({ limit: '100kb' }));
   app.get('/api/v1', (_req, res) => res.json({ name: 'Intelligent Marketplace API', version: 'v1' }));
   app.use('/api/v1/health', healthRouter(checkDatabase));
+  if (authService) app.use('/api/v1/auth', authRouter(authService));
+  app.use((error, req, res, next) => {
+    if (!(error instanceof AuthError) || res.headersSent) return next(error);
+    res.status(error.status).json({ error: { code: error.code, message: error.message, requestId: req.id } });
+  });
   app.use(notFound);
   app.use(errorHandler);
   return app;

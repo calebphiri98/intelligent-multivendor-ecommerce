@@ -1,6 +1,8 @@
 import { readConfig } from './config/env.js';
 import { createPool, verifyDatabase } from './db/pool.js';
 import { createApp } from './app.js';
+import { createAuthService } from './auth/service.js';
+import { configureRecovery } from './auth/mail.js';
 
 let pool;
 try {
@@ -8,7 +10,15 @@ try {
   pool = createPool(config);
   const result = await verifyDatabase(pool);
   console.log(`Database connected; marketplace migration ${result.migration} verified`);
-  const app = createApp({ origins: config.origins, checkDatabase: () => verifyDatabase(pool) });
+  const checkDatabase = async () => {
+    const base = await verifyDatabase(pool);
+    const {rows} = await pool.query('SELECT version FROM marketplace.schema_migrations WHERE version=2');
+    if (rows.length !== 1) throw new Error('Authentication migration 2 required');
+    return base;
+  };
+  await checkDatabase();
+  const sendReset = await configureRecovery();
+  const app = createApp({ origins: config.origins, checkDatabase, authService: createAuthService(pool,{sendReset}) });
   const server = app.listen(config.port, config.host, () => console.log(`Marketplace API running at http://${config.host}:${config.port}/api/v1`));
   server.on('error', async error => {
     console.error('HTTP startup failed', { code: error.code ?? 'UNKNOWN' });
@@ -26,7 +36,7 @@ try {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 } catch (error) {
-  console.error('Startup failed. Check backend/.env, Neon connectivity and migration 1.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
+  console.error('Startup failed. Check backend/.env, Neon connectivity and migrations 1 and 2; check optional SMTP settings.', { code: error.code ?? 'CONFIG_OR_CONNECTION' });
   if (pool) await pool.end();
   process.exitCode = 1;
 }
