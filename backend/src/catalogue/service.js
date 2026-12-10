@@ -102,7 +102,7 @@ export function categoryInput(body, create = false) {
   if (create || "name" in body)
     out.name = textField(body.name, "category name", 100);
   if (create) {
-    out.slug = slug(body.slug);
+    if (body.slug !== undefined) out.slug = slug(body.slug);
     out.parentId = body.parentId == null ? null : id(body.parentId);
   }
   if ("active" in body) {
