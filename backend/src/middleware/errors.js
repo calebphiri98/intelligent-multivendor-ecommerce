@@ -1,13 +1,11 @@
 export function notFound(req, res) {
-  res
-    .status(404)
-    .json({
-      error: {
-        code: "NOT_FOUND",
-        message: "Route not found",
-        requestId: req.id,
-      },
-    });
+  res.status(404).json({
+    error: {
+      code: "NOT_FOUND",
+      message: "Route not found",
+      requestId: req.id,
+    },
+  });
 }
 
 export function errorHandler(error, req, res, next) {
@@ -31,13 +29,11 @@ export function errorHandler(error, req, res, next) {
       requestId: req.id,
       code: error.code ?? "UNKNOWN",
     });
-  res
-    .status(status)
-    .json({
-      error: {
-        code: `HTTP_${status}`,
-        message: messages[status],
-        requestId: req.id,
-      },
-    });
+  res.status(status).json({
+    error: {
+      code: `HTTP_${status}`,
+      message: messages[status],
+      requestId: req.id,
+    },
+  });
 }

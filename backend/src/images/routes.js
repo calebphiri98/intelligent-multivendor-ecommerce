@@ -42,16 +42,14 @@ export function sellerImageRouter(auth, service) {
     media,
     raw({ type: () => true, limit: "5mb", inflate: false }),
     async (req, res) =>
-      res
-        .status(201)
-        .json({
-          image: await service.upload(
-            req.auth,
-            req.params.pid,
-            req.body,
-            req.get("Content-Type").split(";")[0].trim().toLowerCase(),
-          ),
-        }),
+      res.status(201).json({
+        image: await service.upload(
+          req.auth,
+          req.params.pid,
+          req.body,
+          req.get("Content-Type").split(";")[0].trim().toLowerCase(),
+        ),
+      }),
   );
   r.put("/:pid/images/order", async (req, res) =>
     res.json(await service.reorder(req.auth, req.params.pid, req.body)),

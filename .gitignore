@@ -147,3 +147,15 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+/recommendation-engine/data/
+
+/recommendation-engine/models/
+
+/recommendation-engine/.venv/
+
+/recommendation-engine/reports/
+
+__pycache__/
+
+.ipynb_checkpoints/

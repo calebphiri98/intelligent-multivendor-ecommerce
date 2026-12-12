@@ -15,15 +15,13 @@ export async function emulatorStorage(env = process.env) {
   const bucket = getStorage(app).bucket(bucketName);
   return {
     async write(key, data) {
-      await bucket
-        .file(key)
-        .save(data, {
-          resumable: false,
-          metadata: {
-            contentType: "image/webp",
-            cacheControl: "private,no-store",
-          },
-        });
+      await bucket.file(key).save(data, {
+        resumable: false,
+        metadata: {
+          contentType: "image/webp",
+          cacheControl: "private,no-store",
+        },
+      });
     },
     async read(key) {
       const [data] = await bucket.file(key).download();
