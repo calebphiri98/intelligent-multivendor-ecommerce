@@ -1,3 +1,4 @@
+import { Recommendations } from "./Recommendations.jsx";
 import { useBehaviourEvent } from "./useBehaviourEvent.js";
 import { AdminPortal } from "./AdminPortal.jsx";
 import { SellerPortal } from "./SellerPortal.jsx";
@@ -290,6 +291,7 @@ function Home() {
           )}
         </Status>
       </section>
+      <Recommendations />
       <section className="section">
         <div className="sectiontitle">
           <h2>Recently listed</h2>

@@ -1,3 +1,4 @@
+import { Recommendations } from "./Recommendations.jsx";
 import { useBehaviourEvent } from "./useBehaviourEvent.js";
 import { GroupTracking } from "./BuyerAccount.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -158,7 +159,10 @@ function DetailInner({ id }) {
     <section className="section">
       <Link to="/shop">← Back to shop</Link>
       <Result state={state}>
-        {state.data?.product && <PurchasePanel product={state.data.product} />}
+        {state.data?.product && <>
+          <PurchasePanel product={state.data.product} />
+          <Recommendations productId={id} />
+        </>}
       </Result>
     </section>
   );

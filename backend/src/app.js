@@ -1,3 +1,4 @@
+import { registerRecommendationRoutes } from "./recommendations/routes.js";
 import { registerCategoryRoutes } from "./category-requests/routes.js";
 import { behaviourRouter } from "./behaviour/routes.js";
 import { reportingRouter } from "./reporting/routes.js";
@@ -49,6 +50,7 @@ export function createApp({
   behaviourService,
   categoryRequestService,
   securityOptions,
+  recommendationService,
 }) {
   const app = express();
   app.disable("x-powered-by");
@@ -92,6 +94,7 @@ export function createApp({
   );
   app.use("/api/v1/health", healthRouter(checkDatabase));
   if (authService) app.use("/api/v1/auth", authRouter(authService));
+  if (recommendationService) registerRecommendationRoutes(app, authService, recommendationService);
   if (authService && categoryRequestService)
     registerCategoryRoutes(app, authService, categoryRequestService);
   if (authService && behaviourService)

@@ -1,3 +1,4 @@
+import { createRecommendationService } from "./recommendations/serving.js";
 import { createCategoryRequestService } from "./category-requests/service.js";
 import { createBehaviourService } from "./behaviour/service.js";
 import { createReportingService } from "./reporting/service.js";
@@ -31,9 +32,9 @@ try {
   const checkDatabase = async () => {
     const base = await verifyDatabase(pool);
     const { rows } = await pool.query(
-      "SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17)",
+      "SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)",
     );
-    if (rows.length !== 16) throw new Error("Migrations 2–17 required");
+    if (rows.length !== 18) throw new Error("Migrations 2–19 required");
     return base;
   };
   await checkDatabase();
@@ -58,6 +59,7 @@ try {
     authService: createAuthService(pool, { sendReset }),
     sellerService: createSellerService(pool),
     catalogueService,
+    recommendationService: config.mode === "production" ? undefined : createRecommendationService(pool),
     inventoryService: createInventoryService(pool),
     shoppingService: createShoppingService(pool),
     orderService: createOrderService(pool),
