@@ -1,3 +1,4 @@
+import { useBehaviourEvent } from "./useBehaviourEvent.js";
 import { GroupTracking } from "./BuyerAccount.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -152,6 +153,7 @@ export function ProductDetail() {
 }
 function DetailInner({ id }) {
   const state = useResource("/products/" + encodeURIComponent(id), false);
+  useBehaviourEvent("view", id, !state.loading && !state.error && state.data?.product?.id === id);
   return (
     <section className="section">
       <Link to="/shop">← Back to shop</Link>

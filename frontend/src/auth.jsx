@@ -71,10 +71,19 @@ export function AuthProvider({ children }) {
     }
   }
   async function authenticated(path, options = {}) {
-    const token = await access();
+    const { expectedUserId, signal, ...requestOptions } = options;
     const g = generation.current;
+    function checkScope() {
+      if (expectedUserId !== undefined && (
+        generation.current !== g || current.current?.user?.id !== expectedUserId
+      )) throw new ApiError("Session changed", 401);
+      if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
+    }
+    checkScope();
+    const token = await access();
+    checkScope();
     try {
-      return await request(path, { ...options, token });
+      return await request(path, { ...requestOptions, signal, token });
     } catch (e) {
       if (e.status === 401 && g === generation.current)
         clear("Your session ended. Please sign in again.");
