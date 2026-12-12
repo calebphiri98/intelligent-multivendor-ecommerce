@@ -10,15 +10,15 @@ const seller = readFileSync(
     "utf8",
   );
 test("seller direct creation selects new category without reloading product form", () => {
-  assert.match(seller, /a\.run\('\/seller\/categories'/);
-  assert.match(seller, /setSelected\(c\.id\)/);
+  assert.match(seller, /a\.run\(\s*["']\/seller\/categories["']/);
+  assert.match(seller, /setSelected\(\s*c\.id\s*\)/);
   assert.doesNotMatch(seller, /\/seller\/category-requests/);
 });
 test("administrator supervises categories without creation or request approval forms", () => {
   assert.match(admin, /\/admin\/category-supervision/);
   assert.doesNotMatch(
     admin,
-    /\/admin\/category-requests|a\.run\('\/admin\/categories',/,
+    /\/admin\/category-requests|a\.run\(\s*["']\/admin\/categories["']\s*,/,
   );
 });
 
@@ -29,8 +29,8 @@ test("both seller category forms share a name-only creator", () => {
   const form = seller.slice(start, end);
   assert.match(
     form,
-    /a\.run\('\/seller\/categories',\{name:f\.name\.trim\(\)\}/,
+    /a\.run\(\s*["']\/seller\/categories["']\s*,\s*\{\s*name\s*:\s*f\.name\.trim\(\)\s*,?\s*\}/,
   );
   assert.doesNotMatch(form, /parentId|Parent category/);
-  assert.equal((seller.match(/<CategoryCreator /g) || []).length, 2);
+  assert.equal((seller.match(/<CategoryCreator\b/g) || []).length, 2);
 });
