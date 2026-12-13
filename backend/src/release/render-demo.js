@@ -17,7 +17,7 @@ export function renderDemoConfig(env, config) {
   const origin = platformOrigin(config.origins[0], '.vercel.app');
   if (env.IMAGE_STORAGE_PROVIDER !== 'cloudinary' || env.PAYCHANGU_MODE !== 'test' || env.PAYCHANGU_ENABLE_LIVE !== 'NO' || env.MARKETPLACE_ENABLE_LIVE_AI !== 'NO') throw new Error('Render demo requires Cloudinary, test data and disabled payments');
   if (['MARKETPLACE_SERVE_STOREFRONT','MARKETPLACE_PRODUCTION_CANDIDATE','MARKETPLACE_REHEARSAL_CONTAINER','CLOUDINARY_ENABLE_PRODUCTION'].some(k => env[k] === 'YES')) throw new Error('Conflicting hosting profile');
-  if (Object.keys(env).some(k => env[k] && ((k.startsWith('PAYCHANGU_') && !['PAYCHANGU_MODE','PAYCHANGU_ENABLE_LIVE'].includes(k)) || k.startsWith('SMTP_') || k.endsWith('OWNER_URL') || k.includes('READER_URL') || k === 'PASSWORD_RESET_URL'))) throw new Error('Unexpected provider, owner or worker credential');
+  if (Object.keys(env).some(k => env[k] && ((k.startsWith('PAYCHANGU_') && !['PAYCHANGU_MODE','PAYCHANGU_ENABLE_LIVE'].includes(k)) || k.startsWith('SMTP_') || k.startsWith('BREVO_') || ['EMAIL_PROVIDER','EMAIL_FROM','EMAIL_FROM_NAME'].includes(k) || k.endsWith('OWNER_URL') || k.includes('READER_URL') || k === 'PASSWORD_RESET_URL'))) throw new Error('Unexpected provider, owner or worker credential');
   const identity = databaseIdentity(config.databaseUrl,'marketplace_api');
   if (env.MARKETPLACE_DEMO_DATABASE_ID !== identity) throw new Error('Isolated demonstration database identity mismatch');
   return { origin, identity };
