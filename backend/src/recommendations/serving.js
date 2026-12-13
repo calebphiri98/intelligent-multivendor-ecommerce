@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { recommendationMode } from './mode.js';
 import { loadALS, collaborativeScores, ALS_CONFIG } from './als-model.js';
 import { fitContentModel, cosine, similarProducts } from './content-model.js';
 import { AuthError, bad } from '../auth/security.js';
@@ -54,7 +55,10 @@ export function rankBuyer(rows,model,interests,limit=8,collaborative=null,includ
  const chosen=sorted.slice(0,limit);
  return {method,items:chosen.map(x=>card(x.r)),...(includeScores?{rankedScores:chosen.map(x=>({product_id:x.r.id,score:Math.min(1,Math.max(0,x.score))}))}:{})};
 }
-export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(join(homedir(),'.marketplace-ai'))}={}){
+export function createRecommendationService(pool,{mode='test',loadCollaborative}={}){
+ recommendationMode(mode);
+ if(mode==='live' && typeof loadCollaborative!=='function')throw new Error('Explicit live model loader required');
+ loadCollaborative??=()=>loadALS(join(homedir(),'.marketplace-ai'));
  let cached;
  async function catalogue(){
   const {rows}=await pool.query(catalogueSQL,[LIMIT+1]);
@@ -77,16 +81,16 @@ export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(
   async personal(auth){
    if(!auth?.user?.roles?.includes('buyer')) throw new AuthError(403,'FORBIDDEN','Buyer access required');
    const {rows,model}=await catalogue();
-   const {rows:[r]}=await pool.query('SELECT marketplace.recommendation_test_interests($1) AS result',[auth.user.id]);
+   const {rows:[r]}=await pool.query(`SELECT marketplace.recommendation_${mode}_interests($1) AS result`,[auth.user.id]);
    const interests=r?.result;
    let signal=null,signature=null;
    if(interests?.enabled===true && interests.events?.some(e=>e.event_type==='view')){
     try{
      const trained=await loadCollaborative();
-     if(trained?.completed===ALS_CONFIG.iterations && trained.users.includes(auth.user.id)){
+     if(trained?.mode===mode && trained.completed===ALS_CONFIG.iterations && trained.users.includes(auth.user.id)){
       // Recheck every eligible pair in the shared training population before using factors.
       // Changes in consent, account eligibility or published products invalidate the old model.
-      const {rows:[fresh]}=await pool.query('SELECT marketplace.recommendation_test_als_signature() AS signature');
+      const {rows:[fresh]}=await pool.query(`SELECT marketplace.recommendation_${mode}_als_signature() AS signature`);
       if(fresh?.signature===trained.signature){signal=collaborativeScores(trained,auth.user.id);signature=trained.signature;}
      }
     }catch{ /* Invalid, missing or stale artifact cannot break storefront recommendations. */ }
@@ -96,14 +100,14 @@ export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(
    // A fresh consent check in the database is required before emitting a run.
    const version=createHash('sha256').update(JSON.stringify(['serving-v2',cached.key,result.method,result.method==='content'?null:signature])).digest('hex');
    try {
-    const {rows:[run]}=await pool.query('SELECT marketplace.register_test_recommendation($1,$2,$3,$4::jsonb) AS run_id',[auth.user.id,result.method,version,JSON.stringify(rankedScores)]);
+    const {rows:[run]}=await pool.query(`SELECT marketplace.register_${mode}_recommendation($1,$2,$3,$4::jsonb) AS run_id`,[auth.user.id,result.method,version,JSON.stringify(rankedScores)]);
     if(typeof run?.run_id==='string' && UUID.test(run.run_id))return {...result,runId:run.run_id};
    }catch{ /* Optional feedback failure must not break shopping. */ }
    return rankBuyer(rows,model,null,8);
   },
   async metrics(auth){
    if(!auth?.user?.roles?.includes('admin'))throw new AuthError(403,'FORBIDDEN','Administrator access required');
-   const {rows:[r]}=await pool.query('SELECT marketplace.test_recommendation_metrics($1) AS result',[auth.user.id]);
+   const {rows:[r]}=await pool.query(`SELECT marketplace.${mode}_recommendation_metrics($1) AS result`,[auth.user.id]);
    return r.result;
   }
  };
