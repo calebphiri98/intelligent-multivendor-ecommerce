@@ -1,3 +1,4 @@
+import { candidateIngress, trustCandidateProxy } from "./release/production.js";
 import { mountRehearsalStorefront } from "./release/storefront.js";
 import { registerRecommendationRoutes } from "./recommendations/routes.js";
 import { registerCategoryRoutes } from "./category-requests/routes.js";
@@ -53,10 +54,11 @@ export function createApp({
   securityOptions,
   recommendationService,
   rehearsalStorefront,
+  productionCandidate,
 }) {
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", false);
+  app.set("trust proxy", productionCandidate ? trustCandidateProxy : false);
   app.use((req, res, next) => {
     req.id = randomUUID();
     res.set("X-Request-ID", req.id);
@@ -64,6 +66,7 @@ export function createApp({
     next();
   });
   app.use(helmet());
+  if (productionCandidate) app.use(candidateIngress(productionCandidate));
   app.use(
     cors({
       exposedHeaders: ["Retry-After", "X-Request-ID"],
@@ -131,7 +134,7 @@ export function createApp({
       );
   if (authService && orderService)
     for (const role of ["buyer", "seller", "admin"])
-      app.use(`/api/v1/${role}`, orderRouter(authService, orderService, role));
+      app.use(`/api/v1/${role}`, orderRouter(authService, orderService, role, { checkoutEnabled: !productionCandidate }));
   if (authService && shoppingService)
     app.use("/api/v1/buyer", shoppingRouter(authService, shoppingService));
   if (authService && sellerService) {
@@ -176,7 +179,7 @@ export function createApp({
       adminCatalogueRouter(authService, catalogueService),
     );
   }
-  if (rehearsalStorefront) mountRehearsalStorefront(app, rehearsalStorefront);
+  if (rehearsalStorefront || productionCandidate) mountRehearsalStorefront(app, rehearsalStorefront || productionCandidate);
   app.use((error, req, res, next) => {
     if (!(error instanceof AuthError) || res.headersSent) return next(error);
     res

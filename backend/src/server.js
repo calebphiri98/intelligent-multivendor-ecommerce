@@ -1,3 +1,4 @@
+import { productionCandidate } from "./release/production.js";
 import { rehearsalStorefront } from "./release/storefront.js";
 import { createRecommendationService } from "./recommendations/serving.js";
 import { runtimeRecommendationOptions } from "./recommendations/runtime.js";
@@ -28,6 +29,7 @@ let pool;
 try {
   const config = readConfig();
   const storefront = rehearsalStorefront(process.env, config);
+  const production = productionCandidate(process.env, config);
   const recommendationOptions = runtimeRecommendationOptions(process.env, config);
   pool = createPool(config);
   const checkDatabase = () => verifyReleaseMigrations(pool);
@@ -46,6 +48,7 @@ try {
   const app = createApp({
     origins: config.origins,
     rehearsalStorefront: storefront,
+    productionCandidate: production,
     checkDatabase,
     categoryRequestService: createCategoryRequestService(pool),
     authService: createAuthService(pool, { sendReset }),
@@ -82,6 +85,7 @@ try {
     ),
     imageService: createImageService(pool, catalogueService, storage),
   });
+  if (production) console.log("Production candidate: HTTPS proxy required; checkout and payments disabled");
   if (storefront) console.log("Compiled storefront enabled: local sandbox rehearsal only");
   const server = app.listen(config.port, config.host, () =>
     console.log(
