@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "https://intelligent-multivendor-ecommerce.onrender.com/api/v1/:path*"
+    }
+  ]
+}
