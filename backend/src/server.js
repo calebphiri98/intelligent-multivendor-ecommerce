@@ -9,7 +9,8 @@ import { createFulfilmentService } from "./fulfilment/service.js";
 import { paymentConfig } from "./payments/provider.js";
 import { createPaymentService } from "./payments/service.js";
 import { readConfig } from "./config/env.js";
-import { createPool, verifyDatabase } from "./db/pool.js";
+import { createPool } from "./db/pool.js";
+import { verifyReleaseMigrations } from "./db/release-readiness.js";
 import { createApp } from "./app.js";
 import { createAuthService } from "./auth/service.js";
 import { createSellerService } from "./sellers/service.js";
@@ -25,19 +26,9 @@ let pool;
 try {
   const config = readConfig();
   pool = createPool(config);
-  const result = await verifyDatabase(pool);
-  console.log(
-    `Database connected; marketplace migration ${result.migration} verified`,
-  );
-  const checkDatabase = async () => {
-    const base = await verifyDatabase(pool);
-    const { rows } = await pool.query(
-      "SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)",
-    );
-    if (rows.length !== 19) throw new Error("Migrations 2–20 required");
-    return base;
-  };
-  await checkDatabase();
+  const checkDatabase = () => verifyReleaseMigrations(pool);
+  const result = await checkDatabase();
+  console.log(`Database connected; marketplace migrations 1–${result.migration} verified`);
   const sendReset = await configureRecovery();
   const catalogueService = createCatalogueService(pool);
   const { provider: imageProvider, store: storage } = await configuredStorage();
@@ -115,7 +106,7 @@ try {
   process.once("SIGTERM", shutdown);
 } catch (error) {
   console.error(
-    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–20; check optional SMTP settings.",
+    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–21; check optional SMTP settings.",
     { code: error.code ?? "CONFIG_OR_CONNECTION" },
   );
   if (pool) await pool.end();
