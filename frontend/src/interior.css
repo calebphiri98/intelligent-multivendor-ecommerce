@@ -96,3 +96,7 @@
 .omni-inner-page .buyer-form input[type=checkbox],.omni-inner-page .buyer-form input[type=radio] { width:auto; }
 .omni-inner-page .buyer-content > .secondary { align-self:flex-start; }
 .omni-inner-page .buyer-content .shopping-list { min-width:0; }
+
+/* Password recovery */
+.omni-inner-page .recovery-link { align-self:flex-end; color:#14243B; font-size:14px; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
+.omni-inner-page .recovery-notice { margin:22px 0; padding:16px; border:1px solid #c8cdc9; border-radius:8px; background:#F3F3F0; color:#14243B; line-height:1.6; }

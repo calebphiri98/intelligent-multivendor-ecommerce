@@ -1,3 +1,4 @@
+import { RecoveryPage } from "./RecoveryPage.jsx";
 import { BRAND, Header, Home, Shop } from "./Storefront.jsx";
 import { AdminPortal } from "./AdminPortal.jsx";
 import { SellerPortal } from "./SellerPortal.jsx";
@@ -139,6 +140,7 @@ function AuthPage({ kind = "login", seller = false }) {
               required
             />
           </label>
+          {!register && <Link className="recovery-link" to="/forgot-password">Forgot password?</Link>}
           {register && (
             <>
               <small className="muted">Use at least 12 characters.</small>
@@ -326,6 +328,8 @@ export function App() {
             }
           />
           <Route path="/login" element={<AuthPage key="login" />} />
+          <Route path="/forgot-password" element={<RecoveryPage key="forgot" />} />
+          <Route path="/reset-password" element={<RecoveryPage key="reset" reset />} />
           <Route
             path="/register/buyer"
             element={<AuthPage key="buyer" kind="register" />}
