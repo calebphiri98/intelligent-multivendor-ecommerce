@@ -1,5 +1,5 @@
-// Release contract: feedback serving requires migrations 1 through 21.
-export const REQUIRED_MIGRATION = 21;
+// Release contract: live AI requires migrations 1 through 22.
+export const REQUIRED_MIGRATION = 22;
 export async function verifyReleaseMigrations(pool) {
   const { rows } = await pool.query(
     'SELECT version FROM marketplace.schema_migrations WHERE version BETWEEN 1 AND $1 ORDER BY version',
