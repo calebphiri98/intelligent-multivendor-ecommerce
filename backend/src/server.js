@@ -1,3 +1,4 @@
+import { rehearsalStorefront } from "./release/storefront.js";
 import { createRecommendationService } from "./recommendations/serving.js";
 import { createCategoryRequestService } from "./category-requests/service.js";
 import { createBehaviourService } from "./behaviour/service.js";
@@ -25,6 +26,7 @@ import { configureRecovery } from "./auth/mail.js";
 let pool;
 try {
   const config = readConfig();
+  const storefront = rehearsalStorefront(process.env, config);
   pool = createPool(config);
   const checkDatabase = () => verifyReleaseMigrations(pool);
   const result = await checkDatabase();
@@ -41,6 +43,7 @@ try {
   );
   const app = createApp({
     origins: config.origins,
+    rehearsalStorefront: storefront,
     checkDatabase,
     categoryRequestService: createCategoryRequestService(pool),
     authService: createAuthService(pool, { sendReset }),
@@ -77,6 +80,7 @@ try {
     ),
     imageService: createImageService(pool, catalogueService, storage),
   });
+  if (storefront) console.log("Compiled storefront enabled: local sandbox rehearsal only");
   const server = app.listen(config.port, config.host, () =>
     console.log(
       `Marketplace API running at http://${config.host}:${config.port}/api/v1`,

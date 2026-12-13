@@ -1,3 +1,4 @@
+import { mountRehearsalStorefront } from "./release/storefront.js";
 import { registerRecommendationRoutes } from "./recommendations/routes.js";
 import { registerCategoryRoutes } from "./category-requests/routes.js";
 import { behaviourRouter } from "./behaviour/routes.js";
@@ -51,6 +52,7 @@ export function createApp({
   categoryRequestService,
   securityOptions,
   recommendationService,
+  rehearsalStorefront,
 }) {
   const app = express();
   app.disable("x-powered-by");
@@ -174,6 +176,7 @@ export function createApp({
       adminCatalogueRouter(authService, catalogueService),
     );
   }
+  if (rehearsalStorefront) mountRehearsalStorefront(app, rehearsalStorefront);
   app.use((error, req, res, next) => {
     if (!(error instanceof AuthError) || res.headersSent) return next(error);
     res
