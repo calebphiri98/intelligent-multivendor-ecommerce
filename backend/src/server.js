@@ -1,5 +1,6 @@
 import { rehearsalStorefront } from "./release/storefront.js";
 import { createRecommendationService } from "./recommendations/serving.js";
+import { runtimeRecommendationOptions } from "./recommendations/runtime.js";
 import { createCategoryRequestService } from "./category-requests/service.js";
 import { createBehaviourService } from "./behaviour/service.js";
 import { createReportingService } from "./reporting/service.js";
@@ -27,6 +28,7 @@ let pool;
 try {
   const config = readConfig();
   const storefront = rehearsalStorefront(process.env, config);
+  const recommendationOptions = runtimeRecommendationOptions(process.env, config);
   pool = createPool(config);
   const checkDatabase = () => verifyReleaseMigrations(pool);
   const result = await checkDatabase();
@@ -49,7 +51,7 @@ try {
     authService: createAuthService(pool, { sendReset }),
     sellerService: createSellerService(pool),
     catalogueService,
-    recommendationService: config.mode === "production" ? undefined : createRecommendationService(pool),
+    recommendationService: recommendationOptions === null ? undefined : createRecommendationService(pool, recommendationOptions),
     inventoryService: createInventoryService(pool),
     shoppingService: createShoppingService(pool),
     orderService: createOrderService(pool),
@@ -110,7 +112,7 @@ try {
   process.once("SIGTERM", shutdown);
 } catch (error) {
   console.error(
-    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–21; check optional SMTP settings.",
+    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–22; check optional SMTP settings.",
     { code: error.code ?? "CONFIG_OR_CONNECTION" },
   );
   if (pool) await pool.end();
