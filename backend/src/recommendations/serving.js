@@ -146,7 +146,7 @@ export function createRecommendationService(
       .update(JSON.stringify(features))
       .digest("hex");
     if (cached?.key !== key) cached = { key, model: fitContentModel(features) };
-    return { rows, model: cached.model };
+    return { rows, model: cached.model, key };
   }
   return {
     async related(productId) {
@@ -167,7 +167,7 @@ export function createRecommendationService(
     async personal(auth) {
       if (!auth?.user?.roles?.includes("buyer"))
         throw new AuthError(403, "FORBIDDEN", "Buyer access required");
-      const { rows, model } = await catalogue();
+      const { rows, model, key } = await catalogue();
       const {
         rows: [r],
       } = await pool.query(
@@ -218,7 +218,7 @@ export function createRecommendationService(
         .update(
           JSON.stringify([
             "serving-v2",
-            cached.key,
+            key,
             result.method,
             result.method === "content" ? null : signature,
           ]),

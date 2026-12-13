@@ -1,3 +1,4 @@
+import { AIEvaluation } from "./AIEvaluation.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -1158,6 +1159,7 @@ function RecommendationMetrics() {
   return (
     <>
       <h1>Recommendation performance</h1>
+      <AIEvaluation />
       <p className="muted">
         Development mode · Last 30 days · Consented activity only
       </p>

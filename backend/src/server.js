@@ -1,3 +1,4 @@
+import { renderRecommendationOptions } from "./recommendations/render-model.js";
 import { renderDemoConfig } from "./release/render-demo.js";
 import { productionCandidate } from "./release/production.js";
 import { rehearsalStorefront } from "./release/storefront.js";
@@ -32,7 +33,7 @@ try {
   const renderDemo = renderDemoConfig(process.env, config);
   const storefront = rehearsalStorefront(process.env, config);
   const production = productionCandidate(process.env, config);
-  const recommendationOptions = renderDemo ? { mode: "test", loadCollaborative: async () => null } : runtimeRecommendationOptions(process.env, config);
+  const recommendationOptions = renderDemo ? await renderRecommendationOptions(process.env, renderDemo) : runtimeRecommendationOptions(process.env, config);
   pool = createPool(config);
   const checkDatabase = () => verifyReleaseMigrations(pool);
   const result = await checkDatabase();

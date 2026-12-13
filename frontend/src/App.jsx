@@ -1,8 +1,6 @@
 import { RecoveryPage } from "./RecoveryPage.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import { BRAND, Header, Home, Shop } from "./Storefront.jsx";
-import { AdminPortal } from "./AdminPortal.jsx";
-import { SellerPortal } from "./SellerPortal.jsx";
 import {
   AccountOverview,
   Reviews,
@@ -14,7 +12,7 @@ import {
   CaseDetail,
   AccountLayout,
 } from "./BuyerAccount.jsx";
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import {
   Link,
   Routes,
@@ -34,6 +32,8 @@ import {
   Orders,
   OrderPayment,
 } from "./Shopping.jsx";
+const AdminPortal = lazy(() => import("./AdminPortal.jsx").then(m => ({ default: m.AdminPortal })));
+const SellerPortal = lazy(() => import("./SellerPortal.jsx").then(m => ({ default: m.SellerPortal })));
 function AuthPage({ kind = "login", seller = false }) {
   const { user, signIn } = useAuth(),
     nav = useNavigate(),
@@ -280,6 +280,7 @@ export function App() {
     <>
       <Header />
       <main className={`shell main ${loc.pathname === "/" || loc.pathname === "/shop" ? "" : "omni-inner-page"}`} id="main" tabIndex={-1}>
+        <Suspense fallback={<p className="status" role="status">Loading workspace…</p>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
@@ -416,6 +417,7 @@ export function App() {
             }
           />
         </Routes>
+        </Suspense>
       </main>
       <footer className="footer omni-footer">
         <div className="shell">

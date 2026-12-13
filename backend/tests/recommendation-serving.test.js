@@ -215,3 +215,21 @@ test("aggregate metrics require administrator and bind authenticated actor", asy
   );
   assert.deepEqual(calls[0][1], [id(2)]);
 });
+
+test('concurrent catalogue refresh cannot relabel a ranking with another catalogue version', async () => {
+  let latest = rows, release, entered;
+  const blocked = new Promise(r=>{release=r;});
+  const arrived = new Promise(r=>{entered=r;});
+  const versions = [];
+  let first = true;
+  const s = createRecommendationService({async query(sql,args){
+    if(sql.includes('register_test_recommendation')){versions.push(args[2]);return {rows:[{run_id:id(999)}]};}
+    if(sql.includes('recommendation_test_interests')){if(first){first=false;entered();await blocked;}return {rows:[{result:{enabled:true,events:[view(1)]}}]};}
+    return {rows:latest};
+  }},{loadCollaborative:async()=>null});
+  const auth={user:{id:id(1000),roles:['buyer']}};
+  const pending=s.personal(auth);await arrived;
+  latest=rows.map(r=>({...r,description:(r.description||'')+' changed'}));
+  await s.personal(auth);release();await pending;
+  assert.equal(versions.length,2);assert.notEqual(versions[0],versions[1]);
+});
