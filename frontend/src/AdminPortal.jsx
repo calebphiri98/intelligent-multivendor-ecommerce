@@ -1,3 +1,4 @@
+import { AccountSecurity } from "./AccountSecurity.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Routes,
@@ -1223,6 +1224,7 @@ function Workspace() {
     ["/admin/recommendations", "AI performance"],
     ["/admin/notifications", "Notifications"],
     ["/admin/support", "Support cases"],
+    ["/admin/security", "Account security"],
   ];
   return (
     <section className="section buyer-workspace seller-workspace omni-workspace admin-workspace">
@@ -1250,6 +1252,7 @@ function Workspace() {
           <Route path="notifications" element={<Notifications />} />
           <Route path="support" element={<Support />} />
           <Route path="support/:id" element={<Case />} />
+          <Route path="security" element={<AccountSecurity />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>
       </div>

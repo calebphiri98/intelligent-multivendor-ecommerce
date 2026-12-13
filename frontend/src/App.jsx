@@ -1,4 +1,5 @@
 import { RecoveryPage } from "./RecoveryPage.jsx";
+import { AccountSecurity } from "./AccountSecurity.jsx";
 import { BRAND, Header, Home, Shop } from "./Storefront.jsx";
 import { AdminPortal } from "./AdminPortal.jsx";
 import { SellerPortal } from "./SellerPortal.jsx";
@@ -402,6 +403,7 @@ export function App() {
               </BuyerOnly>
             }
           />
+          <Route path="/account/security" element={<BuyerOnly><AccountLayout><AccountSecurity /></AccountLayout></BuyerOnly>} />
           <Route path="/seller/*" element={<SellerPortal />} />
           <Route path="/admin/*" element={<AdminPortal />} />
           <Route

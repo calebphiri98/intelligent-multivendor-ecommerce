@@ -106,6 +106,7 @@ const links = [
   ["/account/support", "Support centre"],
   ["/account/addresses", "Saved addresses"],
   ["/account/privacy", "Privacy settings"],
+  ["/account/security", "Account security"],
 ];
 export function AccountLayout({ title, children }) {
   return (

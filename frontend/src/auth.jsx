@@ -94,6 +94,31 @@ export function AuthProvider({ children }) {
       throw e;
     }
   }
+  async function changePassword(body, expectedUserId) {
+    const g = generation.current;
+    const checkScope = () => {
+      if (g !== generation.current || current.current?.user?.id !== expectedUserId)
+        throw new ApiError("Session changed", 401);
+    };
+    checkScope();
+    const token = await access();
+    checkScope();
+    try {
+      await request("/auth/change-password", { method: "POST", body, token });
+    } catch (error) {
+      // The backend uses 401 for both a wrong password and an invalid session.
+      // Keep a valid session on a wrong password; never assume it is valid.
+      if (error.status === 401 && g === generation.current) {
+        try {
+          await request("/auth/me", { token });
+        } catch {
+          if (g === generation.current) clear("Your session ended. Please sign in again.");
+        }
+      }
+      throw error;
+    }
+    if (g === generation.current) clear("Password changed successfully. Sign in with your new password.");
+  }
   async function signOut() {
     let message = "";
     try {
@@ -114,7 +139,7 @@ export function AuthProvider({ children }) {
   );
   return (
     <AuthContext.Provider
-      value={{ user, notice, signIn, signOut, authenticated }}
+      value={{ user, notice, signIn, signOut, authenticated, changePassword }}
     >
       {children}
     </AuthContext.Provider>
