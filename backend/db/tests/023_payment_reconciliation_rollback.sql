@@ -1,0 +1,24 @@
+BEGIN;
+SET LOCAL search_path=marketplace,pg_catalog,pg_temp;
+DO $$ DECLARE a uuid; b uuid; o uuid; t uuid; l uuid; m text:='fixture_'||replace(gen_random_uuid()::text,'-',''); q jsonb;
+BEGIN
+ IF NOT has_function_privilege('marketplace_api','marketplace.paychangu_reconciliation_queue(uuid,text,text,uuid,integer)','EXECUTE') THEN RAISE EXCEPTION 'Missing API permission'; END IF;
+ IF EXISTS(SELECT 1 FROM pg_proc p, LATERAL aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) acl WHERE p.oid='marketplace.paychangu_reconciliation_queue(uuid,text,text,uuid,integer)'::regprocedure AND acl.grantee=0 AND acl.privilege_type='EXECUTE') THEN RAISE EXCEPTION 'Public permission'; END IF;
+ BEGIN PERFORM paychangu_reconciliation_queue(NULL,m,'test',NULL,10); RAISE EXCEPTION 'Anonymous access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ SELECT id INTO a FROM users WHERE is_active_role(id,'admin') LIMIT 1;
+ IF a IS NULL THEN RAISE NOTICE 'PASS: structural and anonymous checks only (no admin)'; RETURN; END IF;
+ b:=register_marketplace_user('reconcile-'||gen_random_uuid()::text||'@example.invalid',repeat('x',64),'Reconcile fixture',NULL,'buyer',NULL,NULL,NULL,NULL);
+ BEGIN PERFORM paychangu_reconciliation_queue(b,m,'test',NULL,10); RAISE EXCEPTION 'Buyer access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ INSERT INTO orders(buyer_id,request_key) VALUES(b,gen_random_uuid()) RETURNING id INTO o;
+ INSERT INTO payments(order_id,method_code,amount,request_key,provider_reference,merchant_tag,provider_mode) VALUES(o,'paychangu',100,gen_random_uuid(),gen_random_uuid()::text,m,'test') RETURNING id INTO t;
+ INSERT INTO orders(buyer_id,request_key) VALUES(b,gen_random_uuid()) RETURNING id INTO o;
+ INSERT INTO payments(order_id,method_code,amount,request_key,provider_reference,merchant_tag,provider_mode) VALUES(o,'paychangu',100,gen_random_uuid(),gen_random_uuid()::text,m,'live') RETURNING id INTO l;
+ q:=paychangu_reconciliation_queue(a,m,'test',NULL,1);
+ IF jsonb_array_length(q)<>1 OR q->0->>'id' IS DISTINCT FROM t::text OR q->0->>'hasCheckoutLink' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'Test queue mismatch'; END IF;
+ IF jsonb_array_length(paychangu_reconciliation_queue(a,m,'test',t,1))<>0 OR jsonb_array_length(paychangu_reconciliation_queue(a,m||'x','test',NULL,1))<>0 THEN RAISE EXCEPTION 'Cursor or merchant mismatch'; END IF;
+ q:=paychangu_reconciliation_queue(a,m,'live',NULL,1);
+ IF jsonb_array_length(q)<>1 OR q->0->>'id' IS DISTINCT FROM l::text THEN RAISE EXCEPTION 'Live queue mismatch'; END IF;
+ IF EXISTS(SELECT 1 FROM payments WHERE id IN(t,l) AND status<>'pending') THEN RAISE EXCEPTION 'Unexpected mutation'; END IF;
+ RAISE NOTICE 'PASS: role, mode, merchant, cursor and non-mutation checks';
+END $$;
+ROLLBACK;
