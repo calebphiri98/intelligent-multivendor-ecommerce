@@ -12,7 +12,7 @@ const catalogueSQL=`SELECT p.id,p.category_id,c.name AS category_name,p.name,p.b
  FROM marketplace.public_catalogue_products p JOIN marketplace.categories c ON c.id=p.category_id ORDER BY p.created_at DESC,p.id LIMIT $1`;
 const projection=r=>({product_id:r.id,category_id:r.category_id,category_name:r.category_name,name:r.name,brand:r.brand,description:r.description,in_stock:r.in_stock});
 const card=r=>({id:r.id,name:r.name,business_name:r.business_name,min_price:r.min_price,available_stock:r.available_stock,image_id:r.image_id});
-export function rankBuyer(rows,model,interests,limit=8,collaborative=null){
+export function rankBuyer(rows,model,interests,limit=8,collaborative=null,includeScores=false){
  const byId=new Map(model.products.map(p=>[p.product_id,p]));
  const categoryScores=new Map(), viewed=new Map();
  if(interests?.enabled===true && Array.isArray(interests.events)){
@@ -51,7 +51,8 @@ export function rankBuyer(rows,model,interests,limit=8,collaborative=null){
  }
  const sorted=ranked.filter(x=>x.score>0).sort((a,b)=>b.score-a.score||order(a.r.id,b.r.id));
  if(!sorted.length) return fallback();
- return {method,items:sorted.slice(0,limit).map(x=>card(x.r))};
+ const chosen=sorted.slice(0,limit);
+ return {method,items:chosen.map(x=>card(x.r)),...(includeScores?{rankedScores:chosen.map(x=>({product_id:x.r.id,score:Math.min(1,Math.max(0,x.score))}))}:{})};
 }
 export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(join(homedir(),'.marketplace-ai'))}={}){
  let cached;
@@ -78,7 +79,7 @@ export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(
    const {rows,model}=await catalogue();
    const {rows:[r]}=await pool.query('SELECT marketplace.recommendation_test_interests($1) AS result',[auth.user.id]);
    const interests=r?.result;
-   let signal=null;
+   let signal=null,signature=null;
    if(interests?.enabled===true && interests.events?.some(e=>e.event_type==='view')){
     try{
      const trained=await loadCollaborative();
@@ -86,11 +87,24 @@ export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(
       // Recheck every eligible pair in the shared training population before using factors.
       // Changes in consent, account eligibility or published products invalidate the old model.
       const {rows:[fresh]}=await pool.query('SELECT marketplace.recommendation_test_als_signature() AS signature');
-      if(fresh?.signature===trained.signature)signal=collaborativeScores(trained,auth.user.id);
+      if(fresh?.signature===trained.signature){signal=collaborativeScores(trained,auth.user.id);signature=trained.signature;}
      }
     }catch{ /* Invalid, missing or stale artifact cannot break storefront recommendations. */ }
    }
-   return rankBuyer(rows,model,interests,8,signal);
+   const {rankedScores,...result}=rankBuyer(rows,model,interests,8,signal,true);
+   if(!rankedScores?.length || result.method==='recent') return result;
+   // A fresh consent check in the database is required before emitting a run.
+   const version=createHash('sha256').update(JSON.stringify(['serving-v2',cached.key,result.method,result.method==='content'?null:signature])).digest('hex');
+   try {
+    const {rows:[run]}=await pool.query('SELECT marketplace.register_test_recommendation($1,$2,$3,$4::jsonb) AS run_id',[auth.user.id,result.method,version,JSON.stringify(rankedScores)]);
+    if(typeof run?.run_id==='string' && UUID.test(run.run_id))return {...result,runId:run.run_id};
+   }catch{ /* Optional feedback failure must not break shopping. */ }
+   return rankBuyer(rows,model,null,8);
+  },
+  async metrics(auth){
+   if(!auth?.user?.roles?.includes('admin'))throw new AuthError(403,'FORBIDDEN','Administrator access required');
+   const {rows:[r]}=await pool.query('SELECT marketplace.test_recommendation_metrics($1) AS result',[auth.user.id]);
+   return r.result;
   }
  };
 }
