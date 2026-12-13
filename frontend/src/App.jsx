@@ -1,5 +1,4 @@
-import { Recommendations } from "./Recommendations.jsx";
-import { useBehaviourEvent } from "./useBehaviourEvent.js";
+import { BRAND, Header, Home, Shop } from "./Storefront.jsx";
 import { AdminPortal } from "./AdminPortal.jsx";
 import { SellerPortal } from "./SellerPortal.jsx";
 import {
@@ -16,20 +15,16 @@ import {
 import React, { useEffect, useState } from "react";
 import {
   Link,
-  NavLink,
   Routes,
   Route,
   Navigate,
   useNavigate,
-  useParams,
-  useSearchParams,
   useLocation,
 } from "react-router-dom";
 import { useAuth } from "./auth.jsx";
-import { request, roleHome, catalogueQuery, imagePath, money } from "./api.js";
+import { roleHome } from "./api.js";
 import {
   BuyerOnly,
-  ShoppingLinks,
   ProductDetail,
   Cart,
   Wishlist,
@@ -37,380 +32,6 @@ import {
   Orders,
   OrderPayment,
 } from "./Shopping.jsx";
-const BRAND = "Marketplace";
-function useData(path) {
-  const [state, setState] = useState({ loading: true, data: null, error: "" });
-  const [retry, setRetry] = useState(0);
-  useEffect(() => {
-    const c = new AbortController();
-    setState({ loading: true, data: null, error: "" });
-    request(path, { signal: c.signal })
-      .then((data) => {
-        if (!c.signal.aborted)
-          setState({ loading: false, data, error: "", path });
-      })
-      .catch((e) => {
-        if (!c.signal.aborted)
-          setState({ loading: false, data: null, error: e.message });
-      });
-    return () => c.abort();
-  }, [path, retry]);
-  return { ...state, retry: () => setRetry((n) => n + 1) };
-}
-function Status({ state, children }) {
-  if (state.loading)
-    return (
-      <div className="status" role="status">
-        Loading…
-      </div>
-    );
-  if (state.error)
-    return (
-      <div className="status" role="alert">
-        <p>{state.error}</p>
-        <button className="secondary" onClick={state.retry}>
-          Try again
-        </button>
-      </div>
-    );
-  return children;
-}
-function Header() {
-  const { user, notice, signOut } = useAuth();
-  const [q, setQ] = useState(""),
-    [busy, setBusy] = useState(false);
-  const nav = useNavigate();
-  return (
-    <>
-      <a
-        href="#main"
-        className="skip"
-        onClick={(e) => {
-          e.preventDefault();
-          document.getElementById("main")?.focus();
-        }}
-      >
-        Skip to content
-      </a>
-      <header className="header">
-        <div className="shell top">
-          <Link className="brand" to="/">
-            <span className="mark" aria-hidden="true">
-              M
-            </span>
-            {BRAND}
-            <small> MALAWI</small>
-          </Link>
-          <form
-            className="search"
-            role="search"
-            onSubmit={(e) => {
-              e.preventDefault();
-              nav("/shop?" + new URLSearchParams({ q: q.trim() }));
-            }}
-          >
-            <input
-              aria-label="Search products"
-              placeholder="Search products"
-              value={q}
-              maxLength={150}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button aria-label="Search" type="submit">
-              Search
-            </button>
-          </form>
-          <div className="accountlinks">
-            <ShoppingLinks />
-            {user ? (
-              <>
-                <Link to={roleHome(user.roles)}>My account</Link>
-                <button
-                  className="textbutton"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    await signOut();
-                    setBusy(false);
-                    nav("/");
-                  }}
-                >
-                  Sign out
-                </button>
-              </>
-            ) : (
-              <Link to="/login" className="signin">
-                Sign in
-              </Link>
-            )}
-          </div>
-        </div>
-        <div className="shell nav">
-          <NavLink to="/" end>
-            Home
-          </NavLink>
-          <NavLink to="/shop">Shop</NavLink>
-          {!user && <NavLink to="/register/seller">Become a seller</NavLink>}
-          {user?.roles.includes("buyer") && (
-            <NavLink to="/account">Buyer account</NavLink>
-          )}
-          {user?.roles.includes("seller") && (
-            <NavLink to="/seller">Seller portal</NavLink>
-          )}
-          {user?.roles.includes("admin") && (
-            <NavLink to="/admin">Admin portal</NavLink>
-          )}
-        </div>
-      </header>
-      {notice && (
-        <div className="shell notice" role="status">
-          {notice}
-        </div>
-      )}
-    </>
-  );
-}
-function ProductImage({ p, image }) {
-  const [failed, setFailed] = useState(false);
-  const id = image || p.image_id;
-  return (
-    <div className="product-image">
-      {id && !failed ? (
-        <img
-          loading="lazy"
-          decoding="async"
-          src={imagePath(p.id, id)}
-          alt={p.name}
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span aria-label="No product image available">No image available</span>
-      )}
-    </div>
-  );
-}
-function ProductGrid({ items }) {
-  return items.length ? (
-    <div className="products">
-      {items.map((p) => (
-        <Link key={p.id} className="product" to={`/product/${p.id}`}>
-          <ProductImage p={p} />
-          <div className="product-copy">
-            <span className="muted small">{p.business_name}</span>
-            <h3>{p.name}</h3>
-            <strong>{money(p.min_price)}</strong>
-            <span className="muted small">
-              {Number(p.available_stock) > 0 ? "In stock" : "Out of stock"}
-            </span>
-          </div>
-        </Link>
-      ))}
-    </div>
-  ) : (
-    <div className="status">
-      <h3>No products found</h3>
-      <p>
-        Try a different search or check back when sellers publish more products.
-      </p>
-    </div>
-  );
-}
-function Home() {
-  const products = useData(catalogueQuery()),
-    cats = useData("/categories");
-  return (
-    <>
-      <section className="hero">
-        <div>
-          <p className="eyebrow">THE LOCAL MARKETPLACE</p>
-          <h1>
-            Discover more.
-            <br />
-            Shop closer to home.
-          </h1>
-          <p>
-            Explore products from independent sellers across Malawi, all in one
-            place.
-          </p>
-          <Link className="primary" to="/shop">
-            Explore marketplace <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <svg viewBox="0 0 300 220" fill="none">
-            <rect
-              x="62"
-              y="38"
-              width="176"
-              height="150"
-              rx="14"
-              fill="#dce8f1"
-            />
-            <path
-              d="M62 82h176M112 38v150M188 38v150"
-              stroke="#8aa7c0"
-              strokeWidth="2"
-            />
-            <path d="M93 128h114l-10 68h-94z" fill="#14243b" />
-            <path
-              d="M128 130v-16a22 22 0 0144 0v16"
-              stroke="#14243b"
-              strokeWidth="8"
-              strokeLinecap="round"
-            />
-            <path
-              d="M130 158l13 12 27-29"
-              stroke="#fff"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-      </section>
-      <section className="section">
-        <div className="sectiontitle">
-          <div>
-            <p className="eyebrow">FIND YOUR INTEREST</p>
-            <h2>Browse categories</h2>
-          </div>
-        </div>
-        <Status state={cats}>
-          {cats.data?.items?.length ? (
-            <div className="categories">
-              {cats.data.items.map((c) => (
-                <Link
-                  to={"/shop?" + new URLSearchParams({ categoryId: c.id })}
-                  key={c.id}
-                >
-                  {c.name} <span aria-hidden="true">↗</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <p className="muted">No categories available yet.</p>
-          )}
-        </Status>
-      </section>
-      <Recommendations />
-      <section className="section">
-        <div className="sectiontitle">
-          <h2>Recently listed</h2>
-          <Link to="/shop">View all products →</Link>
-        </div>
-        <Status state={products}>
-          <ProductGrid items={products.data?.items || []} />
-        </Status>
-      </section>
-    </>
-  );
-}
-function Shop() {
-  const [params, setParams] = useSearchParams();
-  const q = params.get("q") || "",
-    categoryId = params.get("categoryId") || "",
-    sort = params.get("sort") || "newest",
-    offset = Math.max(0, Math.min(100000, Number(params.get("offset")) || 0)),
-    available = params.get("available") === "true";
-  const path = catalogueQuery({ q, categoryId, sort, offset, available });
-  const cats = useData("/categories"),
-    data = useData(path);
-  // Only record successful category-scoped browsing; never send search text.
-  useBehaviourEvent(
-    "search",
-    categoryId,
-    !data.loading &&
-      !data.error &&
-      data.path === path &&
-      !cats.loading &&
-      !cats.error &&
-      cats.data?.items?.some((c) => c.id === categoryId),
-  );
-  const update = (patch) => {
-    const next = new URLSearchParams(params);
-    Object.entries(patch).forEach(([k, v]) =>
-      v ? next.set(k, String(v)) : next.delete(k),
-    );
-    if (!("offset" in patch)) next.delete("offset");
-    setParams(next);
-  };
-  return (
-    <section className="section">
-      <div className="sectiontitle">
-        <div>
-          <p className="eyebrow">MARKETPLACE</p>
-          <h1>{q ? `Results for “${q}”` : "Shop all products"}</h1>
-        </div>
-      </div>
-      <div className="filters">
-        <label>
-          Category
-          <select
-            value={categoryId}
-            onChange={(e) => update({ categoryId: e.target.value })}
-          >
-            <option value="">All categories</option>
-            {cats.data?.items?.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Sort by
-          <select
-            value={sort}
-            onChange={(e) => update({ sort: e.target.value })}
-          >
-            <option value="newest">Newest</option>
-            <option value="price_asc">Price: low to high</option>
-            <option value="price_desc">Price: high to low</option>
-            <option value="relevance">Relevance</option>
-          </select>
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={available}
-            onChange={(e) =>
-              update({ available: e.target.checked ? "true" : "" })
-            }
-          />{" "}
-          In stock only
-        </label>
-        <button className="secondary" onClick={() => setParams({})}>
-          Clear filters
-        </button>
-      </div>
-      {cats.error && (
-        <p role="status" className="muted">
-          Categories unavailable. Product search is still available.
-        </p>
-      )}
-      <Status state={data}>
-        <ProductGrid items={data.data?.items || []} />
-        <div className="pagination">
-          <button
-            className="secondary"
-            disabled={!offset}
-            onClick={() => update({ offset: Math.max(0, offset - 20) })}
-          >
-            Previous
-          </button>
-          <span>Page {Math.floor(offset / 20) + 1}</span>
-          <button
-            className="secondary"
-            disabled={!data.data?.hasMore}
-            onClick={() => update({ offset: offset + 20 })}
-          >
-            Next
-          </button>
-        </div>
-      </Status>
-    </section>
-  );
-}
 function AuthPage({ kind = "login", seller = false }) {
   const { user, signIn } = useAuth(),
     nav = useNavigate(),
@@ -454,7 +75,7 @@ function AuthPage({ kind = "login", seller = false }) {
   return (
     <section className="auth-layout">
       <aside className="auth-aside">
-        <p className="eyebrow">MARKETPLACE MALAWI</p>
+        <p className="eyebrow">OMNISHOP AI</p>
         <h1>
           {seller
             ? "Grow your business."
@@ -802,10 +423,10 @@ export function App() {
           />
         </Routes>
       </main>
-      <footer className="footer">
+      <footer className="footer omni-footer">
         <div className="shell">
-          <strong>Marketplace Malawi</strong>
-          <span>Independent sellers. One marketplace.</span>
+          <strong>{BRAND}</strong>
+          <span>Shop smarter. Support local sellers.</span>
           <Link to="/shop">Explore products</Link>
         </div>
       </footer>
