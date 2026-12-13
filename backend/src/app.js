@@ -99,7 +99,7 @@ export function createApp({
     res.json({ name: "Intelligent Marketplace API", version: "v1" }),
   );
   app.use("/api/v1/health", healthRouter(checkDatabase));
-  if (authService) app.use("/api/v1/auth", authRouter(authService));
+  if (authService) app.use("/api/v1/auth", authRouter(authService, origins));
   if (recommendationService) registerRecommendationRoutes(app, authService, recommendationService);
   if (authService && categoryRequestService)
     registerCategoryRoutes(app, authService, categoryRequestService);

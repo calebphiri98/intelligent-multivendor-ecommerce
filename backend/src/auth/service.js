@@ -196,7 +196,7 @@ export function createAuthService(pool, { sendReset = null } = {}) {
       if (!user || user.status !== "active") throw unauth();
       return { user, sessionId: t.session_id };
     },
-    async refresh(body) {
+    async refresh(body, { preserveAccess = false } = {}) {
       only(body, ["refreshToken"]);
       if (!tokenValid(body.refreshToken)) throw unauth();
       const hash = tokenHash(body.refreshToken);
@@ -226,7 +226,7 @@ export function createAuthService(pool, { sendReset = null } = {}) {
           `UPDATE ${schema}.auth_tokens SET consumed_at=now() WHERE id=$1`,
           [t.id],
         );
-        await c.query(
+        if (!preserveAccess) await c.query(
           `UPDATE ${schema}.auth_tokens SET revoked_at=now() WHERE user_id=$1 AND session_id=$2 AND purpose='access' AND revoked_at IS NULL`,
           [t.user_id, t.session_id],
         );
@@ -239,6 +239,18 @@ export function createAuthService(pool, { sendReset = null } = {}) {
       });
       if (!out) throw unauth();
       return out;
+    },
+    async logoutBrowser(raw) {
+      if (!tokenValid(raw)) return;
+      await tx(pool, async (c) => {
+        const { rows: [hint] } = await c.query(
+          `SELECT user_id,session_id FROM ${schema}.auth_tokens WHERE token_hash=$1 AND purpose='refresh' AND expires_at>now()`,
+          [tokenHash(raw)],
+        );
+        if (!hint) return;
+        await lockUser(c, hint.user_id);
+        await revokeSession(c, hint.user_id, hint.session_id);
+      });
     },
     async logout(auth) {
       await tx(pool, async (c) => {
