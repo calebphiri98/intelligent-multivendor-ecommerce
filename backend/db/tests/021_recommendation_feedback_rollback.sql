@@ -1,0 +1,26 @@
+BEGIN;
+SET LOCAL search_path=marketplace,pg_catalog;
+DO $$ DECLARE b uuid; other_b uuid; a uuid; p uuid; rid uuid; items jsonb; version text:=repeat('a',64); metrics jsonb;
+BEGIN
+ SELECT id INTO p FROM public_catalogue_products WHERE available_stock>0 LIMIT 1;
+ SELECT id INTO a FROM users WHERE is_active_role(id,'admin') LIMIT 1;
+ IF p IS NULL OR a IS NULL THEN RAISE EXCEPTION 'Published in-stock product and administrator required'; END IF;
+ b:=register_marketplace_user('feedback-'||gen_random_uuid()::text||'@example.invalid',repeat('x',64),'Feedback fixture',NULL,'buyer',NULL,NULL,NULL,NULL);
+ other_b:=register_marketplace_user('feedback-'||gen_random_uuid()::text||'@example.invalid',repeat('x',64),'Other fixture',NULL,'buyer',NULL,NULL,NULL,NULL);
+ items:=jsonb_build_array(jsonb_build_object('product_id',p,'score',0.8));
+ IF register_test_recommendation(b,'content',version,items) IS NOT NULL THEN RAISE EXCEPTION 'No consent accepted'; END IF;
+ UPDATE privacy_preferences SET personalization_enabled=true WHERE buyer_id IN (b,other_b);
+ rid:=register_test_recommendation(b,'content',version,items);
+ IF rid IS NULL THEN RAISE EXCEPTION 'Run missing'; END IF;
+ BEGIN PERFORM record_interaction(other_b,'test','recommendation_click',gen_random_uuid(),p,NULL,rid); RAISE EXCEPTION 'Foreign run accepted'; EXCEPTION WHEN no_data_found THEN NULL; END;
+ IF record_interaction(b,'test','recommendation_impression',gen_random_uuid(),p,NULL,rid)->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Impression missing'; END IF;
+ IF record_interaction(b,'test','recommendation_click',gen_random_uuid(),p,NULL,rid)->>'recorded' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Click missing'; END IF;
+ IF record_interaction(b,'test','recommendation_click',gen_random_uuid(),p,NULL,rid)->>'reason' IS DISTINCT FROM 'duplicate' THEN RAISE EXCEPTION 'Duplicate accepted'; END IF;
+ metrics:=test_recommendation_metrics(a);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(metrics->'items') x WHERE x->>'algorithm'='content' AND (x->>'matched_clicks')::bigint>=1) THEN RAISE EXCEPTION 'Metrics missing'; END IF;
+ BEGIN PERFORM test_recommendation_metrics(b); RAISE EXCEPTION 'Buyer read admin metrics'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ UPDATE privacy_preferences SET personalization_enabled=false WHERE buyer_id=b;
+ IF EXISTS(SELECT 1 FROM recommendation_runs WHERE id=rid) OR EXISTS(SELECT 1 FROM user_interactions WHERE run_id=rid) THEN RAISE EXCEPTION 'Opt-out failed'; END IF;
+ RAISE NOTICE 'PASS: recommendation run ownership, feedback, metrics and opt-out';
+END $$;
+ROLLBACK;
