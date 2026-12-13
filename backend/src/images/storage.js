@@ -36,3 +36,19 @@ export async function emulatorStorage(env = process.env) {
     },
   };
 }
+
+// Explicit selection avoids an accidental fallback to another storage provider.
+export async function configuredStorage(env = process.env) {
+  const provider = env.IMAGE_STORAGE_PROVIDER ?? (env.FIREBASE_STORAGE_EMULATOR_HOST ? 'firebase-emulator' : 'disabled');
+  if (provider === 'cloudinary') {
+    const { cloudinaryStorage } = await import('./cloudinary.js');
+    return {provider, store: await cloudinaryStorage(env)};
+  }
+  if (provider === 'firebase-emulator') {
+    const store = await emulatorStorage(env);
+    if (!store) throw new Error('Firebase emulator host required');
+    return {provider, store};
+  }
+  if (provider === 'disabled') return {provider, store:null};
+  throw new Error('Invalid IMAGE_STORAGE_PROVIDER');
+}

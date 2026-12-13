@@ -14,7 +14,7 @@ import { createApp } from "./app.js";
 import { createAuthService } from "./auth/service.js";
 import { createSellerService } from "./sellers/service.js";
 import { createCatalogueService } from "./catalogue/service.js";
-import { emulatorStorage } from "./images/storage.js";
+import { configuredStorage } from "./images/storage.js";
 import { createImageService } from "./images/service.js";
 import { createOrderService } from "./orders/service.js";
 import { createShoppingService } from "./shopping/service.js";
@@ -40,12 +40,8 @@ try {
   await checkDatabase();
   const sendReset = await configureRecovery();
   const catalogueService = createCatalogueService(pool);
-  const storage = await emulatorStorage();
-  if (!storage)
-    console.log(
-      "Image storage disabled: start emulator and set FIREBASE_STORAGE_EMULATOR_HOST",
-    );
-  else console.log("Image storage configured for local Firebase emulator");
+  const { provider: imageProvider, store: storage } = await configuredStorage();
+  console.log(`Image storage configured: ${imageProvider}`);
   const payConfig = paymentConfig();
   console.log(
     payConfig
