@@ -32,9 +32,9 @@ try {
   const checkDatabase = async () => {
     const base = await verifyDatabase(pool);
     const { rows } = await pool.query(
-      "SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19)",
+      "SELECT version FROM marketplace.schema_migrations WHERE version IN (2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20)",
     );
-    if (rows.length !== 18) throw new Error("Migrations 2–19 required");
+    if (rows.length !== 19) throw new Error("Migrations 2–20 required");
     return base;
   };
   await checkDatabase();
@@ -115,7 +115,7 @@ try {
   process.once("SIGTERM", shutdown);
 } catch (error) {
   console.error(
-    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–17; check optional SMTP settings.",
+    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–20; check optional SMTP settings.",
     { code: error.code ?? "CONFIG_OR_CONNECTION" },
   );
   if (pool) await pool.end();

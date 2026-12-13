@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { loadALS, collaborativeScores, ALS_CONFIG } from './als-model.js';
 import { fitContentModel, cosine, similarProducts } from './content-model.js';
 import { AuthError, bad } from '../auth/security.js';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -9,7 +12,7 @@ const catalogueSQL=`SELECT p.id,p.category_id,c.name AS category_name,p.name,p.b
  FROM marketplace.public_catalogue_products p JOIN marketplace.categories c ON c.id=p.category_id ORDER BY p.created_at DESC,p.id LIMIT $1`;
 const projection=r=>({product_id:r.id,category_id:r.category_id,category_name:r.category_name,name:r.name,brand:r.brand,description:r.description,in_stock:r.in_stock});
 const card=r=>({id:r.id,name:r.name,business_name:r.business_name,min_price:r.min_price,available_stock:r.available_stock,image_id:r.image_id});
-export function rankBuyer(rows,model,interests,limit=8){
+export function rankBuyer(rows,model,interests,limit=8,collaborative=null){
  const byId=new Map(model.products.map(p=>[p.product_id,p]));
  const categoryScores=new Map(), viewed=new Map();
  if(interests?.enabled===true && Array.isArray(interests.events)){
@@ -18,7 +21,8 @@ export function rankBuyer(rows,model,interests,limit=8){
    if(event.event_type==='search' && event.category_id) categoryScores.set(event.category_id,(categoryScores.get(event.category_id)??0)+1);
   }
  }
- const eligible=rows.filter(r=>r.in_stock && !viewed.has(r.id));
+ const signal=interests?.enabled===true && viewed.size ? collaborative : null;
+ const eligible=rows.filter(r=>r.in_stock && !viewed.has(r.id) && !signal?.seen.has(r.id));
  const fallback=()=>({method:'recent',items:eligible.slice(0,limit).map(card)});
  if(!viewed.size&&!categoryScores.size) return fallback();
  const profile=new Map();
@@ -29,11 +33,27 @@ export function rankBuyer(rows,model,interests,limit=8){
  const vector=norm?[...profile].sort((a,b)=>a[0]-b[0]).map(([i,v])=>[i,v/norm]):[];
  const maxCategory=Math.max(1,...categoryScores.values());
  const weights=norm?(categoryScores.size?[0.8,0.2]:[1,0]):[0,1];
- const ranked=eligible.map(r=>({r,score:weights[0]*(norm?cosine(vector,byId.get(r.id).vector):0)+weights[1]*((categoryScores.get(r.category_id)??0)/maxCategory)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||order(a.r.id,b.r.id));
- if(!ranked.length) return fallback();
- return {method:'content',items:ranked.slice(0,limit).map(x=>card(x.r))};
+ const ranked=eligible.map(r=>({r,score:weights[0]*(norm?cosine(vector,byId.get(r.id).vector):0)+weights[1]*((categoryScores.get(r.category_id)??0)/maxCategory)}));
+ let method='content';
+ if(signal){
+  const known=ranked.map(x=>signal.scores.get(x.r.id)).filter(Number.isFinite);
+  const low=Math.min(...known),high=Math.max(...known);
+  if(known.length>=2&&high-low>1e-10){
+   const minContent=Math.min(...ranked.map(x=>x.score)),maxContent=Math.max(...ranked.map(x=>x.score));
+   const hasContent=maxContent-minContent>1e-10;
+   for(const x of ranked){
+    const a=signal.scores.get(x.r.id), c=hasContent?(x.score-minContent)/(maxContent-minContent):0;
+    // New products have no ALS score: retain their content score instead of inventing factors.
+    x.score=Number.isFinite(a)?(hasContent?0.5*(a-low)/(high-low)+0.5*c:(a-low)/(high-low)):c;
+   }
+   method=hasContent?'hybrid':'collaborative';
+  }
+ }
+ const sorted=ranked.filter(x=>x.score>0).sort((a,b)=>b.score-a.score||order(a.r.id,b.r.id));
+ if(!sorted.length) return fallback();
+ return {method,items:sorted.slice(0,limit).map(x=>card(x.r))};
 }
-export function createRecommendationService(pool){
+export function createRecommendationService(pool,{loadCollaborative=()=>loadALS(join(homedir(),'.marketplace-ai'))}={}){
  let cached;
  async function catalogue(){
   const {rows}=await pool.query(catalogueSQL,[LIMIT+1]);
@@ -57,7 +77,20 @@ export function createRecommendationService(pool){
    if(!auth?.user?.roles?.includes('buyer')) throw new AuthError(403,'FORBIDDEN','Buyer access required');
    const {rows,model}=await catalogue();
    const {rows:[r]}=await pool.query('SELECT marketplace.recommendation_test_interests($1) AS result',[auth.user.id]);
-   return rankBuyer(rows,model,r?.result);
+   const interests=r?.result;
+   let signal=null;
+   if(interests?.enabled===true && interests.events?.some(e=>e.event_type==='view')){
+    try{
+     const trained=await loadCollaborative();
+     if(trained?.completed===ALS_CONFIG.iterations && trained.users.includes(auth.user.id)){
+      // Recheck every eligible pair in the shared training population before using factors.
+      // Changes in consent, account eligibility or published products invalidate the old model.
+      const {rows:[fresh]}=await pool.query('SELECT marketplace.recommendation_test_als_signature() AS signature');
+      if(fresh?.signature===trained.signature)signal=collaborativeScores(trained,auth.user.id);
+     }
+    }catch{ /* Invalid, missing or stale artifact cannot break storefront recommendations. */ }
+   }
+   return rankBuyer(rows,model,interests,8,signal);
   }
  };
 }
