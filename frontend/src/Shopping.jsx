@@ -160,7 +160,7 @@ function DetailInner({ id }) {
     !state.loading && !state.error && state.data?.product?.id === id,
   );
   return (
-    <section className="section">
+    <section className="section omni-product-detail">
       <Link to="/shop">← Back to shop</Link>
       <Result state={state}>
         {state.data?.product && (

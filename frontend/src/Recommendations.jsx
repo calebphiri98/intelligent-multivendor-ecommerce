@@ -116,7 +116,7 @@ export function Recommendations({ productId }) {
   if (method === "recent") return null;
   return (
     <section
-      className="section"
+      className="section omni-recommendations"
       aria-label={productId ? "Similar products" : "Recommended for you"}
     >
       <div className="sectiontitle">

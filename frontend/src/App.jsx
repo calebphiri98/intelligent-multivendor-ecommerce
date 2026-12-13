@@ -73,21 +73,9 @@ function AuthPage({ kind = "login", seller = false }) {
     }
   }
   return (
-    <section className="auth-layout">
-      <aside className="auth-aside">
-        <p className="eyebrow">OMNISHOP AI</p>
-        <h1>
-          {seller
-            ? "Grow your business."
-            : "Your marketplace, wherever you are."}
-        </h1>
-        <p>
-          {seller
-            ? "Create a seller account and submit your business for approval."
-            : "Discover products, connect with independent sellers and shop with confidence."}
-        </p>
-      </aside>
+    <section className={`auth-layout ${register ? "auth-register" : "auth-login"}`}>
       <div className="auth-panel">
+        <Link to="/" className="omni-brand auth-brand">OmniShop<span>AI</span></Link>
         <h1>
           {register
             ? seller
@@ -288,7 +276,7 @@ export function App() {
   return (
     <>
       <Header />
-      <main className="shell main" id="main" tabIndex={-1}>
+      <main className={`shell main ${loc.pathname === "/" || loc.pathname === "/shop" ? "" : "omni-inner-page"}`} id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />

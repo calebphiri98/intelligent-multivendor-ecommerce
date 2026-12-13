@@ -109,7 +109,7 @@ const links = [
 ];
 export function AccountLayout({ title, children }) {
   return (
-    <section className="section buyer-workspace">
+    <section className="section buyer-workspace omni-workspace customer-workspace">
       <aside className="buyer-sidebar" aria-label="Buyer account navigation">
         <strong>My account</strong>
         {links.map(([to, text]) => (

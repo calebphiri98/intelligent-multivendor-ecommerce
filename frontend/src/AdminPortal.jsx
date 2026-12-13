@@ -1225,8 +1225,8 @@ function Workspace() {
     ["/admin/support", "Support cases"],
   ];
   return (
-    <section className="section buyer-workspace seller-workspace">
-      <aside className="buyer-sidebar">
+    <section className="section buyer-workspace seller-workspace omni-workspace admin-workspace">
+      <aside className="buyer-sidebar" aria-label="Admin workspace navigation">
         <strong>Administrator workspace</strong>
         {links.map(([to, n]) => (
           <NavLink key={to} to={to} end={to === "/admin"}>
