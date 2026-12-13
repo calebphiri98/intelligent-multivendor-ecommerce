@@ -17,7 +17,18 @@ export function renderDemoConfig(env, config) {
   const origin = platformOrigin(config.origins[0], '.vercel.app');
   if (env.IMAGE_STORAGE_PROVIDER !== 'cloudinary' || env.PAYCHANGU_MODE !== 'test' || env.PAYCHANGU_ENABLE_LIVE !== 'NO' || env.MARKETPLACE_ENABLE_LIVE_AI !== 'NO') throw new Error('Render demo requires Cloudinary, test data and disabled payments');
   if (['MARKETPLACE_SERVE_STOREFRONT','MARKETPLACE_PRODUCTION_CANDIDATE','MARKETPLACE_REHEARSAL_CONTAINER','CLOUDINARY_ENABLE_PRODUCTION'].some(k => env[k] === 'YES')) throw new Error('Conflicting hosting profile');
-  if (Object.keys(env).some(k => env[k] && ((k.startsWith('PAYCHANGU_') && !['PAYCHANGU_MODE','PAYCHANGU_ENABLE_LIVE'].includes(k)) || k.startsWith('SMTP_') || k.startsWith('BREVO_') || ['EMAIL_PROVIDER','EMAIL_FROM','EMAIL_FROM_NAME'].includes(k) || k.endsWith('OWNER_URL') || k.includes('READER_URL') || k === 'PASSWORD_RESET_URL'))) throw new Error('Unexpected provider, owner or worker credential');
+  if (Object.keys(env).some(k => env[k] && ((k.startsWith('PAYCHANGU_') && !['PAYCHANGU_MODE','PAYCHANGU_ENABLE_LIVE'].includes(k)) || k.startsWith('SMTP_') || k.endsWith('OWNER_URL') || k.includes('READER_URL')))) throw new Error('Unexpected provider, owner or worker credential');
+  const recoveryFlag = env.MARKETPLACE_RENDER_RECOVERY;
+  if (recoveryFlag !== undefined && !['YES','NO'].includes(recoveryFlag)) throw new Error('Invalid Render recovery opt-in');
+  const recoveryKeys = ['EMAIL_PROVIDER','BREVO_API_KEY','EMAIL_FROM','EMAIL_FROM_NAME','PASSWORD_RESET_URL'];
+  const supplied = Object.keys(env).filter(k => env[k] && (k.startsWith('BREVO_') || recoveryKeys.includes(k)));
+  if (recoveryFlag !== 'YES') {
+    if (supplied.length) throw new Error('Render recovery requires explicit opt-in');
+  } else {
+    if (supplied.some(k => !recoveryKeys.includes(k)) || !recoveryKeys.every(k => typeof env[k] === 'string' && env[k].trim()) || env.EMAIL_PROVIDER !== 'brevo') throw new Error('Complete Brevo recovery configuration required');
+    if (env.PASSWORD_RESET_URL !== `${origin}/`) throw new Error('Recovery URL must match the exact HTTPS storefront root');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(env.EMAIL_FROM) || /[\r\n]/.test(env.EMAIL_FROM_NAME)) throw new Error('Invalid recovery sender');
+  }
   const identity = databaseIdentity(config.databaseUrl,'marketplace_api');
   if (env.MARKETPLACE_DEMO_DATABASE_ID !== identity) throw new Error('Isolated demonstration database identity mismatch');
   return { origin, identity };
