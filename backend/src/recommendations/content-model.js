@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, mkdir, writeFile, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { recommendationMode } from './mode.js';
 
 // Development catalogue model. Never persists buyer data or fits on it.
 export const CONFIG = Object.freeze({ version: 1, minDf: 1, tf: '1+ln(count)', idf: '1+ln((1+N)/(1+df))', normalization: 'l2', tokenizer: 'unicode-nfkc-v1', fields: 'name description brand category_name category_id' });
@@ -24,8 +25,8 @@ function canonicalCatalogue(rows) {
   });
   return catalogue.sort((a,b)=>compare(a.product_id,b.product_id));
 }
-export function readCatalogue(snapshot) {
-  requireThat(snapshot?.schema_version===1 && snapshot.mode==='test','Only schema v1 development snapshots are supported');
+export function readCatalogue(snapshot, mode='test') {
+  requireThat(snapshot?.schema_version===1 && snapshot.mode===recommendationMode(mode),'Snapshot mode or schema mismatch');
   const data=snapshot.data;
   requireThat(data && ['catalogue','interactions','ratings'].every(k=>Array.isArray(data[k]) && snapshot.counts?.[k]===data[k].length),'Invalid snapshot counts');
   requireThat(sha(data)===snapshot.data_sha256,'Snapshot integrity check failed');
