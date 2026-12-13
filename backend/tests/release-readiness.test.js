@@ -2,10 +2,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {verifyReleaseMigrations,REQUIRED_MIGRATION} from '../src/db/release-readiness.js';
 import {verifyReleaseAPI} from '../scripts/verify-release-api.js';
-const versions=Array.from({length:22},(_,i)=>({version:i+1}));
-test('release readiness requires every migration through live AI 022',async()=>{
- assert.equal(REQUIRED_MIGRATION,22);
- assert.deepEqual(await verifyReleaseMigrations({query:async(sql,args)=>{assert.deepEqual(args,[22]);return {rows:versions};}}),{migration:22});
+const versions=Array.from({length:23},(_,i)=>({version:i+1}));
+test('release readiness requires every migration through payment reconciliation 023',async()=>{
+ assert.equal(REQUIRED_MIGRATION,23);
+ assert.deepEqual(await verifyReleaseMigrations({query:async(sql,args)=>{assert.deepEqual(args,[23]);return {rows:versions};}}),{migration:23});
 });
 test('missing or duplicate migration cannot pass readiness',async()=>{
  for(const rows of [versions.slice(0,-1),versions.filter(x=>x.version!==10),[...versions.slice(0,-1),versions[0]]]) await assert.rejects(verifyReleaseMigrations({query:async()=>({rows})}),{code:'MIGRATION_INCOMPLETE'});

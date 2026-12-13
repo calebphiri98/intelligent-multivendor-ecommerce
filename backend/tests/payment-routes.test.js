@@ -10,6 +10,7 @@ test("payment routes enforce ownership identity, role and raw webhook body", asy
     };
   let received;
   const paymentService = {
+    reconciliationQueue: async (a, q) => ({ actor: a.user.id, limit: q.limit }),
     initiate: async (a) => ({ actor: a.user.id }),
     status: async (a, r) => ({ actor: a.user.id, role: r }),
     verify: async (a, r) => ({ actor: a.user.id, role: r }),
@@ -57,6 +58,13 @@ test("payment routes enforce ownership identity, role and raw webhook body", asy
       ).payment.actor,
       "buyer",
     );
+    assert.equal((await call("/admin/payments/reconciliation", null)).status, 401);
+    assert.equal((await call("/admin/payments/reconciliation", "a")).status, 403);
+    assert.equal((await call("/admin/payments/reconciliation", "b")).status, 403);
+    const queue = await call("/admin/payments/reconciliation?limit=2", "c");
+    assert.equal(queue.status, 200);
+    assert.match(queue.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(await queue.json(), {actor:"admin",limit:"2"});
     const payload = '{ "tx_ref": "test" }';
     assert.equal(
       (
