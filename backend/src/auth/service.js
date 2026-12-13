@@ -226,10 +226,11 @@ export function createAuthService(pool, { sendReset = null } = {}) {
           `UPDATE ${schema}.auth_tokens SET consumed_at=now() WHERE id=$1`,
           [t.id],
         );
-        if (!preserveAccess) await c.query(
-          `UPDATE ${schema}.auth_tokens SET revoked_at=now() WHERE user_id=$1 AND session_id=$2 AND purpose='access' AND revoked_at IS NULL`,
-          [t.user_id, t.session_id],
-        );
+        if (!preserveAccess)
+          await c.query(
+            `UPDATE ${schema}.auth_tokens SET revoked_at=now() WHERE user_id=$1 AND session_id=$2 AND purpose='access' AND revoked_at IS NULL`,
+            [t.user_id, t.session_id],
+          );
         return issue(
           c,
           t.user_id,
@@ -243,7 +244,9 @@ export function createAuthService(pool, { sendReset = null } = {}) {
     async logoutBrowser(raw) {
       if (!tokenValid(raw)) return;
       await tx(pool, async (c) => {
-        const { rows: [hint] } = await c.query(
+        const {
+          rows: [hint],
+        } = await c.query(
           `SELECT user_id,session_id FROM ${schema}.auth_tokens WHERE token_hash=$1 AND purpose='refresh' AND expires_at>now()`,
           [tokenHash(raw)],
         );

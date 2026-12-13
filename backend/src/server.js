@@ -33,11 +33,15 @@ try {
   const renderDemo = renderDemoConfig(process.env, config);
   const storefront = rehearsalStorefront(process.env, config);
   const production = productionCandidate(process.env, config);
-  const recommendationOptions = renderDemo ? await renderRecommendationOptions(process.env, renderDemo) : runtimeRecommendationOptions(process.env, config);
+  const recommendationOptions = renderDemo
+    ? await renderRecommendationOptions(process.env, renderDemo)
+    : runtimeRecommendationOptions(process.env, config);
   pool = createPool(config);
   const checkDatabase = () => verifyReleaseMigrations(pool);
   const result = await checkDatabase();
-  console.log(`Database connected; marketplace migrations 1–${result.migration} verified`);
+  console.log(
+    `Database connected; marketplace migrations 1–${result.migration} verified`,
+  );
   const sendReset = await configureRecovery();
   const catalogueService = createCatalogueService(pool);
   const { provider: imageProvider, store: storage } = await configuredStorage();
@@ -58,7 +62,10 @@ try {
     authService: createAuthService(pool, { sendReset }),
     sellerService: createSellerService(pool),
     catalogueService,
-    recommendationService: recommendationOptions === null ? undefined : createRecommendationService(pool, recommendationOptions),
+    recommendationService:
+      recommendationOptions === null
+        ? undefined
+        : createRecommendationService(pool, recommendationOptions),
     inventoryService: createInventoryService(pool),
     shoppingService: createShoppingService(pool),
     orderService: createOrderService(pool),
@@ -89,9 +96,16 @@ try {
     ),
     imageService: createImageService(pool, catalogueService, storage),
   });
-  if (renderDemo) console.log("Render academic demonstration: sandbox data, checkout and payments disabled; content recommendations enabled");
-  if (production) console.log("Production candidate: HTTPS proxy required; checkout and payments disabled");
-  if (storefront) console.log("Compiled storefront enabled: local sandbox rehearsal only");
+  if (renderDemo)
+    console.log(
+      "Render academic demonstration: sandbox data, checkout and payments disabled; content recommendations enabled",
+    );
+  if (production)
+    console.log(
+      "Production candidate: HTTPS proxy required; checkout and payments disabled",
+    );
+  if (storefront)
+    console.log("Compiled storefront enabled: local sandbox rehearsal only");
   const server = app.listen(config.port, config.host, () =>
     console.log(
       `Marketplace API running at http://${config.host}:${config.port}/api/v1`,

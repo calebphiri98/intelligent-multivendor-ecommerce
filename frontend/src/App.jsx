@@ -32,8 +32,12 @@ import {
   Orders,
   OrderPayment,
 } from "./Shopping.jsx";
-const AdminPortal = lazy(() => import("./AdminPortal.jsx").then(m => ({ default: m.AdminPortal })));
-const SellerPortal = lazy(() => import("./SellerPortal.jsx").then(m => ({ default: m.SellerPortal })));
+const AdminPortal = lazy(() =>
+  import("./AdminPortal.jsx").then((m) => ({ default: m.AdminPortal })),
+);
+const SellerPortal = lazy(() =>
+  import("./SellerPortal.jsx").then((m) => ({ default: m.SellerPortal })),
+);
 function AuthPage({ kind = "login", seller = false }) {
   const { user, signIn } = useAuth(),
     nav = useNavigate(),
@@ -75,9 +79,13 @@ function AuthPage({ kind = "login", seller = false }) {
     }
   }
   return (
-    <section className={`auth-layout ${register ? "auth-register" : "auth-login"}`}>
+    <section
+      className={`auth-layout ${register ? "auth-register" : "auth-login"}`}
+    >
       <div className="auth-panel">
-        <Link to="/" className="omni-brand auth-brand">OmniShop<span>AI</span></Link>
+        <Link to="/" className="omni-brand auth-brand">
+          OmniShop<span>AI</span>
+        </Link>
         <h1>
           {register
             ? seller
@@ -141,7 +149,11 @@ function AuthPage({ kind = "login", seller = false }) {
               required
             />
           </label>
-          {!register && <Link className="recovery-link" to="/forgot-password">Forgot password?</Link>}
+          {!register && (
+            <Link className="recovery-link" to="/forgot-password">
+              Forgot password?
+            </Link>
+          )}
           {register && (
             <>
               <small className="muted">Use at least 12 characters.</small>
@@ -279,144 +291,169 @@ export function App() {
   return (
     <>
       <Header />
-      <main className={`shell main ${loc.pathname === "/" || loc.pathname === "/shop" ? "" : "omni-inner-page"}`} id="main" tabIndex={-1}>
-        <Suspense fallback={<p className="status" role="status">Loading workspace…</p>}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/product/:id" element={<ProductDetail />} />
-          <Route
-            path="/cart"
-            element={
-              <BuyerOnly>
-                <Cart />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/wishlist"
-            element={
-              <BuyerOnly>
-                <Wishlist />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/checkout"
-            element={
-              <BuyerOnly>
-                <Checkout />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/orders"
-            element={
-              <BuyerOnly>
-                <AccountLayout>
-                  <Orders />
-                </AccountLayout>
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/orders/:id"
-            element={
-              <BuyerOnly>
-                <AccountLayout>
-                  <OrderPayment />
-                </AccountLayout>
-              </BuyerOnly>
-            }
-          />
-          <Route path="/login" element={<AuthPage key="login" />} />
-          <Route path="/forgot-password" element={<RecoveryPage key="forgot" />} />
-          <Route path="/reset-password" element={<RecoveryPage key="reset" reset />} />
-          <Route
-            path="/register/buyer"
-            element={<AuthPage key="buyer" kind="register" />}
-          />
-          <Route
-            path="/register/seller"
-            element={<AuthPage key="seller" kind="register" seller />}
-          />
-          <Route
-            path="/account"
-            element={
-              <BuyerOnly>
-                <AccountOverview />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/reviews"
-            element={
-              <BuyerOnly>
-                <Reviews />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/notifications"
-            element={
-              <BuyerOnly>
-                <Notifications />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/privacy"
-            element={
-              <BuyerOnly>
-                <Privacy />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/addresses"
-            element={
-              <BuyerOnly>
-                <Addresses />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/support"
-            element={
-              <BuyerOnly>
-                <Support />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/support/new"
-            element={
-              <BuyerOnly>
-                <NewCase />
-              </BuyerOnly>
-            }
-          />
-          <Route
-            path="/account/support/:id"
-            element={
-              <BuyerOnly>
-                <CaseDetail />
-              </BuyerOnly>
-            }
-          />
-          <Route path="/account/security" element={<BuyerOnly><AccountLayout><AccountSecurity /></AccountLayout></BuyerOnly>} />
-          <Route path="/seller/*" element={<SellerPortal />} />
-          <Route path="/admin/*" element={<AdminPortal />} />
-          <Route
-            path="*"
-            element={
-              <section className="section">
-                <h1>Page not found</h1>
-                <Link to="/">Return home</Link>
-              </section>
-            }
-          />
-        </Routes>
+      <main
+        className={`shell main ${loc.pathname === "/" || loc.pathname === "/shop" ? "" : "omni-inner-page"}`}
+        id="main"
+        tabIndex={-1}
+      >
+        <Suspense
+          fallback={
+            <p className="status" role="status">
+              Loading workspace…
+            </p>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/shop" element={<Shop />} />
+            <Route path="/product/:id" element={<ProductDetail />} />
+            <Route
+              path="/cart"
+              element={
+                <BuyerOnly>
+                  <Cart />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/wishlist"
+              element={
+                <BuyerOnly>
+                  <Wishlist />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/checkout"
+              element={
+                <BuyerOnly>
+                  <Checkout />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/orders"
+              element={
+                <BuyerOnly>
+                  <AccountLayout>
+                    <Orders />
+                  </AccountLayout>
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/orders/:id"
+              element={
+                <BuyerOnly>
+                  <AccountLayout>
+                    <OrderPayment />
+                  </AccountLayout>
+                </BuyerOnly>
+              }
+            />
+            <Route path="/login" element={<AuthPage key="login" />} />
+            <Route
+              path="/forgot-password"
+              element={<RecoveryPage key="forgot" />}
+            />
+            <Route
+              path="/reset-password"
+              element={<RecoveryPage key="reset" reset />}
+            />
+            <Route
+              path="/register/buyer"
+              element={<AuthPage key="buyer" kind="register" />}
+            />
+            <Route
+              path="/register/seller"
+              element={<AuthPage key="seller" kind="register" seller />}
+            />
+            <Route
+              path="/account"
+              element={
+                <BuyerOnly>
+                  <AccountOverview />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/reviews"
+              element={
+                <BuyerOnly>
+                  <Reviews />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/notifications"
+              element={
+                <BuyerOnly>
+                  <Notifications />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/privacy"
+              element={
+                <BuyerOnly>
+                  <Privacy />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/addresses"
+              element={
+                <BuyerOnly>
+                  <Addresses />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/support"
+              element={
+                <BuyerOnly>
+                  <Support />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/support/new"
+              element={
+                <BuyerOnly>
+                  <NewCase />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/support/:id"
+              element={
+                <BuyerOnly>
+                  <CaseDetail />
+                </BuyerOnly>
+              }
+            />
+            <Route
+              path="/account/security"
+              element={
+                <BuyerOnly>
+                  <AccountLayout>
+                    <AccountSecurity />
+                  </AccountLayout>
+                </BuyerOnly>
+              }
+            />
+            <Route path="/seller/*" element={<SellerPortal />} />
+            <Route path="/admin/*" element={<AdminPortal />} />
+            <Route
+              path="*"
+              element={
+                <section className="section">
+                  <h1>Page not found</h1>
+                  <Link to="/">Return home</Link>
+                </section>
+              }
+            />
+          </Routes>
         </Suspense>
       </main>
       <footer className="footer omni-footer">

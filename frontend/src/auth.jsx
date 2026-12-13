@@ -9,8 +9,15 @@ import { request, ApiError } from "./api.js";
 const AuthContext = createContext(null);
 // Serialise cookie rotation between tabs on browsers supporting Web Locks.
 const browserRequest = (path, body) => {
-  const work = () => request("/auth/browser/" + path, { method: "POST", body, browserSession: true });
-  return globalThis.navigator?.locks?.request ? navigator.locks.request("omnishop-browser-session", work) : work();
+  const work = () =>
+    request("/auth/browser/" + path, {
+      method: "POST",
+      body,
+      browserSession: true,
+    });
+  return globalThis.navigator?.locks?.request
+    ? navigator.locks.request("omnishop-browser-session", work)
+    : work();
 };
 export function AuthProvider({ children }) {
   const current = useRef(null),
@@ -56,7 +63,8 @@ export function AuthProvider({ children }) {
     const task = (async () => {
       try {
         const d = await browserRequest("refresh", {});
-        if (d?.user?.id !== s.user.id) throw new ApiError("Account changed in another tab", 401);
+        if (d?.user?.id !== s.user.id)
+          throw new ApiError("Account changed in another tab", 401);
         if (g !== generation.current) throw new ApiError("Session ended", 401);
         store(d);
         return d.accessToken;
@@ -79,7 +87,8 @@ export function AuthProvider({ children }) {
     function checkScope() {
       if (
         generation.current !== g ||
-        (expectedUserId !== undefined && current.current?.user?.id !== expectedUserId)
+        (expectedUserId !== undefined &&
+          current.current?.user?.id !== expectedUserId)
       )
         throw new ApiError("Session changed", 401);
       if (signal?.aborted)
@@ -101,7 +110,10 @@ export function AuthProvider({ children }) {
   async function changePassword(body, expectedUserId) {
     const g = generation.current;
     const checkScope = () => {
-      if (g !== generation.current || current.current?.user?.id !== expectedUserId)
+      if (
+        g !== generation.current ||
+        current.current?.user?.id !== expectedUserId
+      )
         throw new ApiError("Session changed", 401);
     };
     checkScope();
@@ -116,14 +128,17 @@ export function AuthProvider({ children }) {
         try {
           await request("/auth/me", { token });
         } catch {
-          if (g === generation.current) clear("Your session ended. Please sign in again.");
+          if (g === generation.current)
+            clear("Your session ended. Please sign in again.");
         }
       }
       throw error;
     }
     if (g === generation.current) {
       // Backend has revoked every session; clearing the browser cookie is best effort.
-      try { await browserRequest("logout", {}); } catch {}
+      try {
+        await browserRequest("logout", {});
+      } catch {}
       clear("Password changed successfully. Sign in with your new password.");
     }
   }
@@ -133,7 +148,9 @@ export function AuthProvider({ children }) {
       clear();
     } catch {
       // Do not pretend to sign out while an HttpOnly cookie may still be valid.
-      setNotice("Sign-out could not be confirmed. Please retry before leaving this device.");
+      setNotice(
+        "Sign-out could not be confirmed. Please retry before leaving this device.",
+      );
     }
   }
   useEffect(() => {
@@ -144,14 +161,26 @@ export function AuthProvider({ children }) {
         const d = await browserRequest("refresh", {});
         if (!cancelled && g === generation.current) store(d);
       } catch (error) {
-        if (!cancelled && error.status !== 401) setNotice("Could not restore your session. Refresh or sign in again.");
+        if (!cancelled && error.status !== 401)
+          setNotice(
+            "Could not restore your session. Refresh or sign in again.",
+          );
       } finally {
         if (!cancelled) setRestoring(false);
       }
     })();
-    return () => { cancelled = true; generation.current++; current.current = null; };
+    return () => {
+      cancelled = true;
+      generation.current++;
+      current.current = null;
+    };
   }, []);
-  if (restoring) return <main className="shell main" role="status">Restoring your marketplace session…</main>;
+  if (restoring)
+    return (
+      <main className="shell main" role="status">
+        Restoring your marketplace session…
+      </main>
+    );
   return (
     <AuthContext.Provider
       value={{ user, notice, signIn, signOut, authenticated, changePassword }}

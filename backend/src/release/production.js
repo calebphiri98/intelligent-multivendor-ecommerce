@@ -98,14 +98,12 @@ export function candidateIngress(candidate) {
       req.get("host") !== candidate.host ||
       !isIP(forwarded)
     )
-      return res
-        .status(403)
-        .json({
-          error: {
-            code: "PROXY_REQUIRED",
-            message: "Trusted HTTPS proxy required",
-          },
-        });
+      return res.status(403).json({
+        error: {
+          code: "PROXY_REQUIRED",
+          message: "Trusted HTTPS proxy required",
+        },
+      });
     return next();
   };
 }

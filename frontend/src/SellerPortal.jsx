@@ -1399,7 +1399,10 @@ function Workspace() {
         ];
         return (
           <section className="section buyer-workspace seller-workspace omni-workspace seller-workspace">
-            <aside className="buyer-sidebar" aria-label="Seller workspace navigation">
+            <aside
+              className="buyer-sidebar"
+              aria-label="Seller workspace navigation"
+            >
               <strong>Seller workspace</strong>
               {links.map(([to, n]) => (
                 <NavLink key={to} to={to} end={to === "/seller"}>

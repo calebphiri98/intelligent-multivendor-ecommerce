@@ -30,7 +30,13 @@ export async function request(
       .some((x) => x === ".." || x === ".")
   )
     throw new TypeError("Invalid API path");
-  if (browserSession && (method !== "POST" || !/^\/auth\/browser\/(login|register\/(buyer|seller)|refresh|logout)$/.test(path)))
+  if (
+    browserSession &&
+    (method !== "POST" ||
+      !/^\/auth\/browser\/(login|register\/(buyer|seller)|refresh|logout)$/.test(
+        path,
+      ))
+  )
     throw new TypeError("Invalid browser session path");
   const headers = { Accept: "application/json" };
   if (browserSession) headers["X-Marketplace-Session"] = "1";

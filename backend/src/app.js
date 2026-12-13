@@ -100,7 +100,8 @@ export function createApp({
   );
   app.use("/api/v1/health", healthRouter(checkDatabase));
   if (authService) app.use("/api/v1/auth", authRouter(authService, origins));
-  if (recommendationService) registerRecommendationRoutes(app, authService, recommendationService);
+  if (recommendationService)
+    registerRecommendationRoutes(app, authService, recommendationService);
   if (authService && categoryRequestService)
     registerCategoryRoutes(app, authService, categoryRequestService);
   if (authService && behaviourService)
@@ -135,7 +136,12 @@ export function createApp({
       );
   if (authService && orderService)
     for (const role of ["buyer", "seller", "admin"])
-      app.use(`/api/v1/${role}`, orderRouter(authService, orderService, role, { checkoutEnabled: !productionCandidate && !renderDemo }));
+      app.use(
+        `/api/v1/${role}`,
+        orderRouter(authService, orderService, role, {
+          checkoutEnabled: !productionCandidate && !renderDemo,
+        }),
+      );
   if (authService && shoppingService)
     app.use("/api/v1/buyer", shoppingRouter(authService, shoppingService));
   if (authService && sellerService) {
@@ -180,14 +186,13 @@ export function createApp({
       adminCatalogueRouter(authService, catalogueService),
     );
   }
-  if (rehearsalStorefront || productionCandidate) mountRehearsalStorefront(app, rehearsalStorefront || productionCandidate);
+  if (rehearsalStorefront || productionCandidate)
+    mountRehearsalStorefront(app, rehearsalStorefront || productionCandidate);
   app.use((error, req, res, next) => {
     if (!(error instanceof AuthError) || res.headersSent) return next(error);
-    res
-      .status(error.status)
-      .json({
-        error: { code: error.code, message: error.message, requestId: req.id },
-      });
+    res.status(error.status).json({
+      error: { code: error.code, message: error.message, requestId: req.id },
+    });
   });
   app.use(notFound);
   app.use(errorHandler);

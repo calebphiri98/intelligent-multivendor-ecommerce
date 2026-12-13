@@ -59,46 +59,100 @@ export function authRouter(service, origins = []) {
   // Browser-only cookie transport. Existing bearer API contracts are unchanged.
   const browser = (req, _res, next) => {
     const origin = req.get("origin");
-    if (!origin || !origins.includes(origin) || req.get("x-marketplace-session") !== "1")
-      throw new AuthError(403, "BROWSER_ORIGIN_DENIED", "Browser session request denied");
+    if (
+      !origin ||
+      !origins.includes(origin) ||
+      req.get("x-marketplace-session") !== "1"
+    )
+      throw new AuthError(
+        403,
+        "BROWSER_ORIGIN_DENIED",
+        "Browser session request denied",
+      );
     const url = new URL(origin);
     const secure = url.protocol === "https:";
-    if (!secure && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)))
-      throw new AuthError(403, "BROWSER_ORIGIN_DENIED", "Browser session request denied");
-    req.browserCookie = { name: secure ? "__Secure-omni_refresh" : "omni_refresh_dev", options: { httpOnly: true, secure, sameSite: "strict", path: "/api/v1/auth/browser" } };
+    if (
+      !secure &&
+      !(
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(url.hostname)
+      )
+    )
+      throw new AuthError(
+        403,
+        "BROWSER_ORIGIN_DENIED",
+        "Browser session request denied",
+      );
+    req.browserCookie = {
+      name: secure ? "__Secure-omni_refresh" : "omni_refresh_dev",
+      options: {
+        httpOnly: true,
+        secure,
+        sameSite: "strict",
+        path: "/api/v1/auth/browser",
+      },
+    };
     next();
   };
   const readCookie = (req) => {
     const name = req.browserCookie.name;
-    const values = (req.get("cookie") || "").split(";").map(x => x.trim()).filter(x => x.startsWith(name + "="));
+    const values = (req.get("cookie") || "")
+      .split(";")
+      .map((x) => x.trim())
+      .filter((x) => x.startsWith(name + "="));
     if (values.length !== 1) return null;
     const value = values[0].slice(name.length + 1);
     return /^[a-f0-9]{64}$/.test(value) ? value : null;
   };
   const sendSession = (req, res, data, status = 200) => {
     const { refreshToken, refreshExpiresIn, ...publicSession } = data;
-    if (!/^[a-f0-9]{64}$/.test(refreshToken || "") || !Number.isInteger(refreshExpiresIn) || refreshExpiresIn < 1 || refreshExpiresIn > 604800)
+    if (
+      !/^[a-f0-9]{64}$/.test(refreshToken || "") ||
+      !Number.isInteger(refreshExpiresIn) ||
+      refreshExpiresIn < 1 ||
+      refreshExpiresIn > 604800
+    )
       throw new AuthError(500, "SESSION_ERROR", "Unable to establish session");
-    res.cookie(req.browserCookie.name, refreshToken, { ...req.browserCookie.options, maxAge: refreshExpiresIn * 1000 });
+    res.cookie(req.browserCookie.name, refreshToken, {
+      ...req.browserCookie.options,
+      maxAge: refreshExpiresIn * 1000,
+    });
     res.status(status).json(publicSession);
   };
   const startBrowser = (role) => async (req, res) => {
-    const data = role ? await service.register(req.body, role) : await service.login(req.body);
+    const data = role
+      ? await service.register(req.body, role)
+      : await service.login(req.body);
     const previous = readCookie(req);
     if (previous) await service.logoutBrowser(previous);
     sendSession(req, res, data, role ? 201 : 200);
   };
   r.post("/browser/login", browser, loginLimit, startBrowser(null));
-  r.post("/browser/register/buyer", browser, registerLimit, startBrowser("buyer"));
-  r.post("/browser/register/seller", browser, registerLimit, startBrowser("seller"));
+  r.post(
+    "/browser/register/buyer",
+    browser,
+    registerLimit,
+    startBrowser("buyer"),
+  );
+  r.post(
+    "/browser/register/seller",
+    browser,
+    registerLimit,
+    startBrowser("seller"),
+  );
   r.post("/browser/refresh", browser, refreshLimit, async (req, res) => {
     const raw = readCookie(req);
     try {
       if (!raw) throw unauth();
       // Other tabs may still have unexpired access tokens; logout/reset revokes all.
-      sendSession(req, res, await service.refresh({ refreshToken: raw }, { preserveAccess: true }));
+      sendSession(
+        req,
+        res,
+        await service.refresh({ refreshToken: raw }, { preserveAccess: true }),
+      );
     } catch (error) {
-      if (error.status === 401) res.clearCookie(req.browserCookie.name, req.browserCookie.options);
+      if (error.status === 401)
+        res.clearCookie(req.browserCookie.name, req.browserCookie.options);
       throw error;
     }
   });
