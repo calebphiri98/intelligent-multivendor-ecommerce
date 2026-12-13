@@ -28,8 +28,16 @@ const protectedTables = [
   "recommendation_runs",
   "recommendation_items",
   "rating_signals",
+  "category_requests",
+  "ml_test_catalogue",
+  "ml_test_interactions",
+  "ml_test_ratings",
 ];
 const expectedFunctions = [
+  "marketplace.recommendation_test_interests(uuid)",
+  "marketplace.recommendation_test_als_signature()",
+  "marketplace.register_test_recommendation(uuid,text,text,jsonb)",
+  "marketplace.test_recommendation_metrics(uuid)",
   "marketplace.record_interaction(uuid,text,text,uuid,uuid,uuid,uuid)",
   "marketplace.reporting_summary(uuid,text,text,date,date,text,integer)",
   "marketplace.paychangu_confirm(text,text,text,numeric,text)",
