@@ -3,6 +3,10 @@ import { requireAuth, requireRole } from "../auth/routes.js";
 export function paymentRouter(auth, service, role) {
   const r = Router(),
     protect = [requireAuth(auth), requireRole(role)];
+  if (role === "admin") r.get("/payments/reconciliation", ...protect, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json(await service.reconciliationQueue(req.auth, req.query));
+  });
   r.use(
     "/orders/:id/payment",
     (_req, res, next) => {
