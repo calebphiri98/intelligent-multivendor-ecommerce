@@ -1,0 +1,34 @@
+# Run from repository root: docker compose -f deploy/rehearsal/compose.yaml up --build -d
+name: marketplace-rehearsal
+services:
+  marketplace:
+    build:
+      context: ../..
+      dockerfile: deploy/rehearsal/Dockerfile
+    env_file:
+      - ../../backend/.env
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: "5000"
+      MARKETPLACE_SERVE_STOREFRONT: "YES"
+      MARKETPLACE_REHEARSAL_CONTAINER: "YES"
+      IMAGE_STORAGE_PROVIDER: cloudinary
+      PAYCHANGU_MODE: test
+      PAYCHANGU_ENABLE_LIVE: "NO"
+      PAYCHANGU_CALLBACK_URL: http://127.0.0.1:5000/api/v1/payments/paychangu/return
+      PAYCHANGU_RETURN_URL: http://127.0.0.1:5000/api/v1/payments/paychangu/return
+      CORS_ORIGIN: http://127.0.0.1:5000
+    ports:
+      - "127.0.0.1:5000:5000"
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5000/api/v1/health/ready').then(async r=>{if(!r.ok||(await r.json()).status!=='ready')process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
