@@ -112,7 +112,7 @@ try {
   process.once("SIGTERM", shutdown);
 } catch (error) {
   console.error(
-    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–22; check optional SMTP settings.",
+    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–23; check optional SMTP settings.",
     { code: error.code ?? "CONFIG_OR_CONNECTION" },
   );
   if (pool) await pool.end();

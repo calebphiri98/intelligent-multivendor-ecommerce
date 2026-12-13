@@ -18,4 +18,4 @@ async function main(){
  }
  console.log('PASS: Isolated staging migration and API role verification. Database identity:',id);
 }
-main().catch(()=>{console.error('FAIL: Isolated staging verification stopped. Check staging migration 022 and private credentials.');process.exitCode=1;});
+main().catch(()=>{console.error('FAIL: Isolated staging verification stopped. Check staging migration 023 and private credentials.');process.exitCode=1;});

@@ -48,6 +48,7 @@ const expectedFunctions = [
   "marketplace.record_interaction(uuid,text,text,uuid,uuid,uuid,uuid)",
   "marketplace.reporting_summary(uuid,text,text,date,date,text,integer)",
   "marketplace.paychangu_confirm(text,text,text,numeric,text)",
+  "marketplace.paychangu_reconciliation_queue(uuid,text,text,uuid,integer)",
   "marketplace.notification_read(uuid,text,boolean,integer,integer)",
   "marketplace.support_read(uuid,text,uuid,text,integer,integer)",
 ];
