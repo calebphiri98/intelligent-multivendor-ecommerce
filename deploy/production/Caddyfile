@@ -1,0 +1,12 @@
+{$MARKETPLACE_DOMAIN} {
+    @operator remote_ip {$MARKETPLACE_OPERATOR_CIDR}
+    handle @operator {
+        reverse_proxy marketplace:5000 {
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Forwarded-Proto https
+        }
+    }
+    handle {
+        respond "Release verification is restricted." 403
+    }
+}

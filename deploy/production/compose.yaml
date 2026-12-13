@@ -1,0 +1,89 @@
+name: marketplace-production-candidate
+services:
+  marketplace:
+    image: marketplace-production-candidate:local
+    build:
+      context: ../..
+      dockerfile: deploy/production/Dockerfile
+    env_file:
+      - ${MARKETPLACE_API_ENV_FILE:?Set absolute private API env file path}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "5000"
+      MARKETPLACE_PRODUCTION_CANDIDATE: "YES"
+      MARKETPLACE_SERVE_STOREFRONT: "NO"
+      PAYCHANGU_MODE: live
+      PAYCHANGU_ENABLE_LIVE: "NO"
+      MARKETPLACE_ENABLE_LIVE_AI: "YES"
+      CORS_ORIGIN: https://${MARKETPLACE_DOMAIN:?Set real DNS domain}
+    volumes:
+      - models:/app/models:ro
+    networks:
+      edge:
+        ipv4_address: 172.29.73.3
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:5000/api/v1/health/ready').then(async r=>{if(!r.ok||(await r.json()).status!=='ready')process.exitCode=1}).catch(()=>process.exitCode=1)"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 30s
+  worker:
+    image: marketplace-production-candidate:local
+    command: [node, src/recommendations/live-worker.js, --watch]
+    env_file:
+      - ${MARKETPLACE_WORKER_ENV_FILE:?Set absolute private worker env file path}
+    environment:
+      NODE_ENV: production
+      MARKETPLACE_ENABLE_LIVE_AI: "YES"
+    volumes:
+      - models:/app/models
+    networks: [training]
+    init: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: unless-stopped
+    depends_on:
+      marketplace:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "const fs=require('node:fs');const t=Number(fs.readFileSync(process.env.MARKETPLACE_LIVE_MODEL_DIR+'/live-heartbeat','utf8'));if(!Number.isFinite(t)||Date.now()-t>1800000||t>Date.now())process.exitCode=1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+  proxy:
+    image: caddy:2-alpine
+    environment:
+      MARKETPLACE_DOMAIN: ${MARKETPLACE_DOMAIN:?Set real DNS domain}
+      MARKETPLACE_OPERATOR_CIDR: ${MARKETPLACE_OPERATOR_CIDR:?Set operator IP or narrow CIDR}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: 172.29.73.2
+    ports:
+      - "80:80"
+      - "443:443"
+    restart: unless-stopped
+    depends_on:
+      marketplace:
+        condition: service_healthy
+      worker:
+        condition: service_healthy
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.29.73.0/24
+  training: {}
+volumes:
+  models: {}
+  caddy_data: {}
+  caddy_config: {}
