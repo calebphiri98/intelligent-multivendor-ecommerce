@@ -82,12 +82,10 @@ export function authRouter(service) {
   });
   r.post("/forgot-password", recoveryLimit, async (req, res) => {
     await service.forgot(req.body);
-    res
-      .status(202)
-      .json({
-        message:
-          "If the account is eligible, recovery instructions will be sent.",
-      });
+    res.status(202).json({
+      message:
+        "If the account is eligible, recovery instructions will be sent.",
+    });
   });
   r.post("/reset-password", recoveryLimit, async (req, res) => {
     await service.reset(req.body);

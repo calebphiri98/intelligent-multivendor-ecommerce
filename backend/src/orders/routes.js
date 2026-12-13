@@ -1,7 +1,12 @@
 import { Router } from "express";
 import { AuthError } from "../auth/security.js";
 import { requireAuth, requireRole } from "../auth/routes.js";
-export function orderRouter(auth, service, role, { checkoutEnabled = true } = {}) {
+export function orderRouter(
+  auth,
+  service,
+  role,
+  { checkoutEnabled = true } = {},
+) {
   const r = Router();
   const protect = [
     (_req, res, next) => {
@@ -22,7 +27,12 @@ export function orderRouter(auth, service, role, { checkoutEnabled = true } = {}
         .json({ address: await service.addAddress(req.auth, req.body) }),
     );
     r.post("/checkout", async (req, res) => {
-      if (!checkoutEnabled) throw new AuthError(503, "CHECKOUT_DISABLED", "Checkout is not enabled during release verification");
+      if (!checkoutEnabled)
+        throw new AuthError(
+          503,
+          "CHECKOUT_DISABLED",
+          "Checkout is not enabled during release verification",
+        );
       const result = await service.checkout(req.auth, req.body);
       res.status(result.replayed ? 200 : 201).json(result);
     });

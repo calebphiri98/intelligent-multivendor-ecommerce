@@ -154,15 +154,21 @@ export function ProductDetail() {
 }
 function DetailInner({ id }) {
   const state = useResource("/products/" + encodeURIComponent(id), false);
-  useBehaviourEvent("view", id, !state.loading && !state.error && state.data?.product?.id === id);
+  useBehaviourEvent(
+    "view",
+    id,
+    !state.loading && !state.error && state.data?.product?.id === id,
+  );
   return (
     <section className="section">
       <Link to="/shop">← Back to shop</Link>
       <Result state={state}>
-        {state.data?.product && <>
-          <PurchasePanel product={state.data.product} />
-          <Recommendations productId={id} />
-        </>}
+        {state.data?.product && (
+          <>
+            <PurchasePanel product={state.data.product} />
+            <Recommendations productId={id} />
+          </>
+        )}
       </Result>
     </section>
   );

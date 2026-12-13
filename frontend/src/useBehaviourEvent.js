@@ -11,9 +11,16 @@ export function useBehaviourEvent(event, targetId, ready) {
   auth.current = { user, authenticated };
   const visit = useRef(null);
   useEffect(() => {
-    if (!key) { visit.current = null; return; }
+    if (!key) {
+      visit.current = null;
+      return;
+    }
     if (visit.current?.key !== key) {
-      visit.current = { key, eventId: globalThis.crypto?.randomUUID?.(), done: false };
+      visit.current = {
+        key,
+        eventId: globalThis.crypto?.randomUUID?.(),
+        done: false,
+      };
     }
     const entry = visit.current;
     if (!ready || entry.done || !entry.eventId) return;
@@ -22,9 +29,16 @@ export function useBehaviourEvent(event, targetId, ready) {
     // Deferring one microtask also avoids duplicate calls during effect replay.
     Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
-      await recordBehaviour({ user: buyer, event, targetId, eventId: entry.eventId,
-        authenticated: send, signal: controller.signal });
-      if (!controller.signal.aborted && visit.current === entry) entry.done = true;
+      await recordBehaviour({
+        user: buyer,
+        event,
+        targetId,
+        eventId: entry.eventId,
+        authenticated: send,
+        signal: controller.signal,
+      });
+      if (!controller.signal.aborted && visit.current === entry)
+        entry.done = true;
     });
     return () => controller.abort();
   }, [key, event, targetId, Boolean(ready)]);

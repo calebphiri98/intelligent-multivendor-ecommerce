@@ -74,10 +74,14 @@ export function AuthProvider({ children }) {
     const { expectedUserId, signal, ...requestOptions } = options;
     const g = generation.current;
     function checkScope() {
-      if (expectedUserId !== undefined && (
-        generation.current !== g || current.current?.user?.id !== expectedUserId
-      )) throw new ApiError("Session changed", 401);
-      if (signal?.aborted) throw new DOMException("Request aborted", "AbortError");
+      if (
+        expectedUserId !== undefined &&
+        (generation.current !== g ||
+          current.current?.user?.id !== expectedUserId)
+      )
+        throw new ApiError("Session changed", 401);
+      if (signal?.aborted)
+        throw new DOMException("Request aborted", "AbortError");
     }
     checkScope();
     const token = await access();

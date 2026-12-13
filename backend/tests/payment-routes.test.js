@@ -58,13 +58,22 @@ test("payment routes enforce ownership identity, role and raw webhook body", asy
       ).payment.actor,
       "buyer",
     );
-    assert.equal((await call("/admin/payments/reconciliation", null)).status, 401);
-    assert.equal((await call("/admin/payments/reconciliation", "a")).status, 403);
-    assert.equal((await call("/admin/payments/reconciliation", "b")).status, 403);
+    assert.equal(
+      (await call("/admin/payments/reconciliation", null)).status,
+      401,
+    );
+    assert.equal(
+      (await call("/admin/payments/reconciliation", "a")).status,
+      403,
+    );
+    assert.equal(
+      (await call("/admin/payments/reconciliation", "b")).status,
+      403,
+    );
     const queue = await call("/admin/payments/reconciliation?limit=2", "c");
     assert.equal(queue.status, 200);
     assert.match(queue.headers.get("cache-control"), /no-store/);
-    assert.deepEqual(await queue.json(), {actor:"admin",limit:"2"});
+    assert.deepEqual(await queue.json(), { actor: "admin", limit: "2" });
     const payload = '{ "tx_ref": "test" }';
     assert.equal(
       (

@@ -46,7 +46,8 @@ function useData(path) {
     setState({ loading: true, data: null, error: "" });
     request(path, { signal: c.signal })
       .then((data) => {
-        if (!c.signal.aborted) setState({ loading: false, data, error: "", path });
+        if (!c.signal.aborted)
+          setState({ loading: false, data, error: "", path });
       })
       .catch((e) => {
         if (!c.signal.aborted)
@@ -312,10 +313,19 @@ function Shop() {
     offset = Math.max(0, Math.min(100000, Number(params.get("offset")) || 0)),
     available = params.get("available") === "true";
   const path = catalogueQuery({ q, categoryId, sort, offset, available });
-  const cats = useData("/categories"), data = useData(path);
+  const cats = useData("/categories"),
+    data = useData(path);
   // Only record successful category-scoped browsing; never send search text.
-  useBehaviourEvent("search", categoryId, !data.loading && !data.error && data.path === path &&
-    !cats.loading && !cats.error && cats.data?.items?.some((c) => c.id === categoryId));
+  useBehaviourEvent(
+    "search",
+    categoryId,
+    !data.loading &&
+      !data.error &&
+      data.path === path &&
+      !cats.loading &&
+      !cats.error &&
+      cats.data?.items?.some((c) => c.id === categoryId),
+  );
   const update = (patch) => {
     const next = new URLSearchParams(params);
     Object.entries(patch).forEach(([k, v]) =>

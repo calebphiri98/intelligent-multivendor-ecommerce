@@ -21,11 +21,9 @@ export function reviewRouter(auth, service) {
       "/buyer/order-items/:id/review",
       ...protect("buyer"),
       async (req, res) =>
-        res
-          .status(201)
-          .json({
-            review: await service.write(req.auth, req.params.id, req.body),
-          }),
+        res.status(201).json({
+          review: await service.write(req.auth, req.params.id, req.body),
+        }),
     );
     r.put(
       "/buyer/order-items/:id/review",

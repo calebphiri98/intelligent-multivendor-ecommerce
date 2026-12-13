@@ -1152,9 +1152,64 @@ function Case() {
     </>
   );
 }
-function RecommendationMetrics(){
- const s=useRead('/admin/recommendation-metrics');
- return <><h1>Recommendation performance</h1><p className="muted">Development mode · Last 30 days · Consented activity only</p><button className="secondary" onClick={s.reload}>Refresh</button><Read s={s}>{d=><div className="buyer-panel"><p>Impressions count cards visible in the viewport. Click rate uses clicked items with a recorded impression; it is not purchase conversion or recommendation accuracy.</p>{!d.items.length?<p>No recommendation feedback yet.</p>:<div className="table-scroll"><table><thead><tr><th>Method</th><th>Runs</th><th>Ranked items</th><th>Impressions</th><th>Clicks</th><th>Matched click rate</th></tr></thead><tbody>{d.items.map(x=><tr key={x.algorithm}><td>{x.algorithm}</td><td>{x.runs}</td><td>{x.recommended_items}</td><td>{x.impressions}</td><td>{x.clicks}</td><td>{x.impressions?`${(100*x.matched_clicks/x.impressions).toFixed(1)}%`:'—'}</td></tr>)}</tbody></table></div>}</div>}</Read></>;
+function RecommendationMetrics() {
+  const s = useRead("/admin/recommendation-metrics");
+  return (
+    <>
+      <h1>Recommendation performance</h1>
+      <p className="muted">
+        Development mode · Last 30 days · Consented activity only
+      </p>
+      <button className="secondary" onClick={s.reload}>
+        Refresh
+      </button>
+      <Read s={s}>
+        {(d) => (
+          <div className="buyer-panel">
+            <p>
+              Impressions count cards visible in the viewport. Click rate uses
+              clicked items with a recorded impression; it is not purchase
+              conversion or recommendation accuracy.
+            </p>
+            {!d.items.length ? (
+              <p>No recommendation feedback yet.</p>
+            ) : (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Method</th>
+                      <th>Runs</th>
+                      <th>Ranked items</th>
+                      <th>Impressions</th>
+                      <th>Clicks</th>
+                      <th>Matched click rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {d.items.map((x) => (
+                      <tr key={x.algorithm}>
+                        <td>{x.algorithm}</td>
+                        <td>{x.runs}</td>
+                        <td>{x.recommended_items}</td>
+                        <td>{x.impressions}</td>
+                        <td>{x.clicks}</td>
+                        <td>
+                          {x.impressions
+                            ? `${((100 * x.matched_clicks) / x.impressions).toFixed(1)}%`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </Read>
+    </>
+  );
 }
 function Workspace() {
   const links = [

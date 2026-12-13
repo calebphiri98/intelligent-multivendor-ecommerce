@@ -23,11 +23,9 @@ export function supportRouter(auth, service) {
     res.json(await service.messages(req.auth, req.params.id, req.query)),
   );
   r.post("/cases/:id/messages", async (req, res) =>
-    res
-      .status(201)
-      .json({
-        message: await service.reply(req.auth, req.params.id, req.body),
-      }),
+    res.status(201).json({
+      message: await service.reply(req.auth, req.params.id, req.body),
+    }),
   );
   r.post("/cases/:id/status", requireRole("admin"), async (req, res) =>
     res.json({ case: await service.update(req.auth, req.params.id, req.body) }),
