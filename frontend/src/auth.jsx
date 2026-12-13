@@ -7,12 +7,18 @@ import React, {
 } from "react";
 import { request, ApiError } from "./api.js";
 const AuthContext = createContext(null);
+// Serialise cookie rotation between tabs on browsers supporting Web Locks.
+const browserRequest = (path, body) => {
+  const work = () => request("/auth/browser/" + path, { method: "POST", body, browserSession: true });
+  return globalThis.navigator?.locks?.request ? navigator.locks.request("omnishop-browser-session", work) : work();
+};
 export function AuthProvider({ children }) {
   const current = useRef(null),
     pending = useRef(null),
     generation = useRef(0),
     [user, setUser] = useState(null),
-    [notice, setNotice] = useState("");
+    [notice, setNotice] = useState(""),
+    [restoring, setRestoring] = useState(true);
   function clear(message = "") {
     generation.current++;
     current.current = null;
@@ -23,7 +29,6 @@ export function AuthProvider({ children }) {
   function store(data) {
     if (
       !data?.accessToken ||
-      !data?.refreshToken ||
       !data?.user?.id ||
       !Array.isArray(data.user.roles)
     )
@@ -37,7 +42,7 @@ export function AuthProvider({ children }) {
   }
   async function signIn(path, body) {
     const g = ++generation.current;
-    const data = await request(path, { method: "POST", body });
+    const data = await browserRequest(path.replace(/^\/auth\//, ""), body);
     if (g !== generation.current) throw new ApiError("Sign-in was superseded");
     store(data);
     return data.user;
@@ -50,10 +55,8 @@ export function AuthProvider({ children }) {
     const g = generation.current;
     const task = (async () => {
       try {
-        const d = await request("/auth/refresh", {
-          method: "POST",
-          body: { refreshToken: s.refreshToken },
-        });
+        const d = await browserRequest("refresh", {});
+        if (d?.user?.id !== s.user.id) throw new ApiError("Account changed in another tab", 401);
         if (g !== generation.current) throw new ApiError("Session ended", 401);
         store(d);
         return d.accessToken;
@@ -117,26 +120,37 @@ export function AuthProvider({ children }) {
       }
       throw error;
     }
-    if (g === generation.current) clear("Password changed successfully. Sign in with your new password.");
-  }
-  async function signOut() {
-    let message = "";
-    try {
-      await authenticated("/auth/logout", { method: "POST" });
-    } catch {
-      message =
-        "Signed out on this device; server revocation could not be confirmed.";
-    } finally {
-      clear(message);
+    if (g === generation.current) {
+      // Backend has revoked every session; clearing the browser cookie is best effort.
+      try { await browserRequest("logout", {}); } catch {}
+      clear("Password changed successfully. Sign in with your new password.");
     }
   }
-  useEffect(
-    () => () => {
-      current.current = null;
-      generation.current++;
-    },
-    [],
-  );
+  async function signOut() {
+    try {
+      await browserRequest("logout", {});
+      clear();
+    } catch {
+      // Do not pretend to sign out while an HttpOnly cookie may still be valid.
+      setNotice("Sign-out could not be confirmed. Please retry before leaving this device.");
+    }
+  }
+  useEffect(() => {
+    let cancelled = false;
+    const g = generation.current;
+    (async () => {
+      try {
+        const d = await browserRequest("refresh", {});
+        if (!cancelled && g === generation.current) store(d);
+      } catch (error) {
+        if (!cancelled && error.status !== 401) setNotice("Could not restore your session. Refresh or sign in again.");
+      } finally {
+        if (!cancelled) setRestoring(false);
+      }
+    })();
+    return () => { cancelled = true; generation.current++; current.current = null; };
+  }, []);
+  if (restoring) return <main className="shell main" role="status">Restoring your marketplace session…</main>;
   return (
     <AuthContext.Provider
       value={{ user, notice, signIn, signOut, authenticated, changePassword }}

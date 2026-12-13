@@ -16,6 +16,7 @@ export async function request(
     token,
     signal,
     fetcher = fetch,
+    browserSession = false,
   } = {},
 ) {
   if (
@@ -29,7 +30,10 @@ export async function request(
       .some((x) => x === ".." || x === ".")
   )
     throw new TypeError("Invalid API path");
+  if (browserSession && (method !== "POST" || !/^\/auth\/browser\/(login|register\/(buyer|seller)|refresh|logout)$/.test(path)))
+    throw new TypeError("Invalid browser session path");
   const headers = { Accept: "application/json" };
+  if (browserSession) headers["X-Marketplace-Session"] = "1";
   if (rawImage !== undefined) {
     if (
       body !== undefined ||
@@ -60,7 +64,7 @@ export async function request(
       headers,
       body: rawImage ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal,
-      credentials: "omit",
+      credentials: browserSession ? "same-origin" : "omit",
       cache: "no-store",
       redirect: "error",
     });
