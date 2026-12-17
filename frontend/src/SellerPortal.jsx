@@ -1,3 +1,4 @@
+import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -1399,7 +1400,7 @@ function Workspace() {
         ];
         return (
           <section className="section buyer-workspace seller-workspace omni-workspace seller-workspace">
-            <aside
+            <WorkspaceNavigation
               className="buyer-sidebar"
               aria-label="Seller workspace navigation"
             >
@@ -1409,7 +1410,7 @@ function Workspace() {
                   {n}
                 </NavLink>
               ))}
-            </aside>
+            </WorkspaceNavigation>
             <div className="buyer-content">
               <div className="seller-business">
                 <strong>{seller.business_name}</strong>

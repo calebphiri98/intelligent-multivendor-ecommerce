@@ -1,3 +1,4 @@
+import { id } from "../catalogue/service.js";
 import { AuthError, bad, only, textField } from "../auth/security.js";
 export function categoryProposal(body) {
   only(body, ["name"]);
@@ -46,6 +47,20 @@ export function createCategoryRequestService(pool) {
       return run(
         "SELECT marketplace.seller_create_category($1,$2,$3) AS result",
         [auth.user.id, p.name, p.parentId],
+      );
+    },
+    async hideSandbox(auth, categoryId, body) {
+      if (!auth?.user?.roles?.includes("admin"))
+        throw new AuthError(403, "FORBIDDEN", "Administrator access required");
+      only(body, ["slug"]);
+      if (
+        typeof body.slug !== "string" ||
+        !/^paychangu-test-[a-f0-9]{8}$/.test(body.slug)
+      )
+        throw bad("Invalid sandbox category");
+      return run(
+        "SELECT marketplace.hide_sandbox_category($1,$2,$3) AS result",
+        [auth.user.id, id(categoryId), body.slug],
       );
     },
     async supervise(auth) {

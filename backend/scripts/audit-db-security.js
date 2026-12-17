@@ -37,6 +37,10 @@ const protectedTables = [
   "ml_live_ratings",
 ];
 const expectedFunctions = [
+  "marketplace.admin_buyer_access(uuid,uuid,text,text,timestamptz)",
+  "marketplace.recommendation_readiness(uuid,text,integer)",
+  "marketplace.recommendation_popular(uuid,text)",
+  "marketplace.hide_sandbox_category(uuid,uuid,text)",
   "marketplace.recommendation_test_interests(uuid)",
   "marketplace.recommendation_test_als_signature()",
   "marketplace.register_test_recommendation(uuid,text,text,jsonb)",

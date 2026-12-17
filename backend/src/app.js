@@ -1,3 +1,4 @@
+import { buyerAdminRouter } from "./admin/buyers.js";
 import { candidateIngress, trustCandidateProxy } from "./release/production.js";
 import { mountRehearsalStorefront } from "./release/storefront.js";
 import { registerRecommendationRoutes } from "./recommendations/routes.js";
@@ -51,6 +52,7 @@ export function createApp({
   reportingService,
   behaviourService,
   categoryRequestService,
+  buyerAdminService,
   securityOptions,
   recommendationService,
   rehearsalStorefront,
@@ -102,6 +104,11 @@ export function createApp({
   if (authService) app.use("/api/v1/auth", authRouter(authService, origins));
   if (recommendationService)
     registerRecommendationRoutes(app, authService, recommendationService);
+  if (authService && buyerAdminService)
+    app.use(
+      "/api/v1/admin/buyers",
+      buyerAdminRouter(authService, buyerAdminService),
+    );
   if (authService && categoryRequestService)
     registerCategoryRoutes(app, authService, categoryRequestService);
   if (authService && behaviourService)

@@ -17,6 +17,15 @@ export function registerCategoryRoutes(app, auth, service) {
     async (req, res) => res.json(await service.supervise(req.auth)),
   );
   app.post(
+    "/api/v1/admin/categories/:id/hide-sandbox",
+    requireAuth(auth),
+    requireRole("admin"),
+    async (req, res) =>
+      res.json({
+        category: await service.hideSandbox(req.auth, req.params.id, req.body),
+      }),
+  );
+  app.post(
     "/api/v1/admin/categories",
     requireAuth(auth),
     requireRole("admin"),

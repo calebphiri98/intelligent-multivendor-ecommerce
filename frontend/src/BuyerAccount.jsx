@@ -1,3 +1,4 @@
+import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -111,14 +112,17 @@ const links = [
 export function AccountLayout({ title, children }) {
   return (
     <section className="section buyer-workspace omni-workspace customer-workspace">
-      <aside className="buyer-sidebar" aria-label="Buyer account navigation">
+      <WorkspaceNavigation
+        className="buyer-sidebar"
+        aria-label="Buyer account navigation"
+      >
         <strong>My account</strong>
         {links.map(([to, text]) => (
           <NavLink key={to} to={to} end={to === "/account"}>
             {text}
           </NavLink>
         ))}
-      </aside>
+      </WorkspaceNavigation>
       <div className="buyer-content">
         {title && <h1>{title}</h1>}
         {children}
@@ -481,8 +485,9 @@ export function Privacy() {
           <div className="buyer-panel">
             <h2>Personalised recommendations</h2>
             <p>
-              Optional shopping activity helps personalise product suggestions.
-              Shopping works even when disabled.
+              Choose whether to use your shopping activity for recommendations.
+              Product views and category selections help us learn what you like.
+              You can shop with this setting off.
             </p>
             <p>Recorded interactions: {d.interactionCount}</p>
             <label className="check">
@@ -510,9 +515,14 @@ export function Privacy() {
               Enable personalisation
             </label>
             <p className="muted">
-              Disabling deletes optional preference history, not orders,
-              payments or operational reviews.
+              Turning this off clears your optional activity and recommendation
+              history. Your orders and reviews stay available.
             </p>
+            {d.personalizationEnabled === true && (
+              <Link className="secondary" to="/shop">
+                Browse products
+              </Link>
+            )}
             <Feedback a={a} />
           </div>
         )}

@@ -175,15 +175,17 @@ export function AuthProvider({ children }) {
       current.current = null;
     };
   }, []);
-  if (restoring)
-    return (
-      <main className="shell main" role="status">
-        Restoring your marketplace session…
-      </main>
-    );
   return (
     <AuthContext.Provider
-      value={{ user, notice, signIn, signOut, authenticated, changePassword }}
+      value={{
+        user,
+        restoring,
+        notice,
+        signIn,
+        signOut,
+        authenticated,
+        changePassword,
+      }}
     >
       {children}
     </AuthContext.Provider>

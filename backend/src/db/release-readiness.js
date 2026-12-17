@@ -1,5 +1,5 @@
-// Release contract: payment reconciliation requires migrations 1 through 23.
-export const REQUIRED_MIGRATION = 23;
+// Release contract: aggregate readiness requires migrations 1 through 24.
+export const REQUIRED_MIGRATION = 24;
 export async function verifyReleaseMigrations(pool) {
   const { rows } = await pool.query(
     "SELECT version FROM marketplace.schema_migrations WHERE version BETWEEN 1 AND $1 ORDER BY version",

@@ -1,3 +1,4 @@
+import { publicDuringRestore } from "./discovery.js";
 import { RecoveryPage } from "./RecoveryPage.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import { BRAND, Header, Home, Shop } from "./Storefront.jsx";
@@ -285,9 +286,16 @@ function Portal({ role }) {
 }
 export function App() {
   const loc = useLocation();
+  const { restoring } = useAuth();
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [loc.pathname]);
+  if (restoring && !publicDuringRestore(loc.pathname))
+    return (
+      <main className="shell main" role="status">
+        Restoring your marketplace session…
+      </main>
+    );
   return (
     <>
       <Header />

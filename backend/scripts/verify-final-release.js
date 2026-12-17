@@ -1,4 +1,6 @@
 // Non-payment smoke checks: read-only catalogue/security; optional dedicated browser sessions are created then revoked.
+import { promptAccounts } from "../src/release/prompt.js";
+import { checkCatalogue } from "../src/release/catalogue-check.js";
 import { performance } from "node:perf_hooks";
 import { pathToFileURL } from "node:url";
 const LOCAL = "http://127.0.0.1:5000",
@@ -7,6 +9,7 @@ class CheckFailure extends Error {}
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function verifyFinalRelease({
   hosted = false,
+  strict = false,
   fetcher = fetch,
   env = process.env,
   log = console.log,
@@ -23,6 +26,14 @@ export async function verifyFinalRelease({
   const check = (value, label) => {
     if (!value) throw new CheckFailure(label);
   };
+  if (strict)
+    for (const role of ["BUYER", "SELLER", "ADMIN"]) {
+      check(
+        env["RELEASE_" + role + "_EMAIL"] &&
+          env["RELEASE_" + role + "_PASSWORD"],
+        "Strict verification needs all three dedicated test accounts",
+      );
+    }
   async function call(
     path,
     { status = 200, method = "GET", body, headers = {}, timing = false } = {},
@@ -91,6 +102,22 @@ export async function verifyFinalRelease({
     await call("/products?sort=newest&limit=20&offset=0", { timing: true })
   ).json();
   check(Array.isArray(catalog.items), "Catalogue response");
+  if (strict || catalog.hasMore !== undefined) {
+    report.catalogue = await checkCatalogue(
+      categories.items,
+      catalog,
+      async (offset) =>
+        (await call("/products?sort=newest&limit=20&offset=" + offset)).json(),
+      check,
+    );
+    if (strict)
+      check(
+        !report.catalogue.hasTestCategory &&
+          report.catalogue.testProducts === 0,
+        "Public sandbox listing or category still visible",
+      );
+  }
+  if (strict) await call("/admin/recommendation-readiness", { status: 401 });
   for (const p of catalog.items.slice(0, 3)) {
     check(uuid.test(p.id), "Product identifier");
     const detail = await (
@@ -150,6 +177,7 @@ export async function verifyFinalRelease({
     );
     return `${cookieName}=${match[1]}`;
   }
+  let verifiedBuyerId;
   for (const [role, denied] of Object.entries(rolePaths)) {
     const email = env[`RELEASE_${role.toUpperCase()}_EMAIL`],
       password = env[`RELEASE_${role.toUpperCase()}_PASSWORD`];
@@ -181,22 +209,88 @@ export async function verifyFinalRelease({
         body: {},
         headers: { ...browserHeaders, Cookie: currentCookie },
       });
+      const previous = currentCookie;
       const rotated = cookie(refresh);
+      currentCookie = rotated;
       const newData = await refresh.json();
       check(
-        rotated !== currentCookie &&
+        rotated !== previous &&
+          /^[a-f0-9]{64}$/.test(newData.accessToken) &&
+          newData.accessToken !== oldToken &&
+          newData.user?.roles?.length === 1 &&
+          newData.user.roles[0] === role &&
           newData.user?.id === data.user.id &&
           !("refreshToken" in newData),
         "Session rotation",
       );
-      currentCookie = rotated;
       token = newData.accessToken;
       const headers = { Authorization: `Bearer ${token}` };
-      await call("/auth/me", { headers });
+      const me = await (await call("/auth/me", { headers })).json();
+      check(
+        me.user?.id === data.user.id &&
+          me.user?.roles?.length === 1 &&
+          me.user.roles[0] === role,
+        "Unexpected session owner",
+      );
       for (const path of denied) await call(path, { headers, status: 403 });
-      if (role === "buyer") await call("/buyer/privacy", { headers });
+      if (role === "buyer") {
+        verifiedBuyerId = data.user.id;
+        await call("/buyer/privacy", { headers });
+      }
       if (role === "admin")
         await call("/admin/recommendation-metrics", { headers });
+      if (strict) {
+        const lookup = await call("/admin/buyers/lookup", {
+          headers,
+          method: "POST",
+          body: { email: role === "admin" ? env.RELEASE_BUYER_EMAIL : email },
+          status: role === "admin" ? 200 : 403,
+        });
+        if (role === "admin") {
+          const found = (await lookup.json()).buyer;
+          check(
+            found?.id === verifiedBuyerId &&
+              found.status === "active" &&
+              !("password_hash" in found),
+            "Unexpected buyer lookup",
+          );
+        }
+        const lists = {
+          buyer: ["/buyer/cart", "/buyer/wishlist", "/buyer/orders"],
+          seller: ["/seller/products", "/seller/orders"],
+          admin: ["/admin/category-supervision", "/admin/orders"],
+        };
+        for (const path of lists[role])
+          check(
+            Array.isArray((await (await call(path, { headers })).json()).items),
+            "Invalid workspace response at " + path,
+          );
+        if (role === "admin") {
+          const progress = await (
+            await call("/admin/recommendation-readiness", { headers })
+          ).json();
+          check(
+            ["test", "live"].includes(progress.mode) &&
+              typeof progress.ready === "boolean" &&
+              [
+                "buyersWithViews",
+                "eligibleBuyers",
+                "sharedProducts",
+                "distinctPairs",
+              ].every(
+                (k) => Number.isSafeInteger(progress[k]) && progress[k] >= 0,
+              ) &&
+              !("events" in progress) &&
+              !("users" in progress),
+            "Invalid readiness response",
+          );
+          report.collaborativeDataReady = progress.ready;
+        } else
+          await call("/admin/recommendation-readiness", {
+            headers,
+            status: 403,
+          });
+      }
       report.roles++;
     } finally {
       if (currentCookie)
@@ -216,6 +310,11 @@ export async function verifyFinalRelease({
       status: 401,
     });
   }
+  if (strict)
+    check(
+      report.roles === 3 && !report.skipped.length,
+      "Incomplete strict release check",
+    );
   log(JSON.stringify(report, null, 2));
   return report;
 }
@@ -225,9 +324,23 @@ if (
 ) {
   try {
     const args = process.argv.slice(2);
-    if (args.length > 1 || args.some((x) => x !== "--hosted"))
-      throw new Error("Usage: node scripts/verify-final-release.js [--hosted]");
-    await verifyFinalRelease({ hosted: args.includes("--hosted") });
+    if (
+      new Set(args).size !== args.length ||
+      args.some((x) => !["--strict", "--hosted", "--prompt"].includes(x))
+    )
+      throw new Error(
+        "Usage: node scripts/verify-final-release.js [--hosted] [--strict] [--prompt]",
+      );
+    const hosted = args.includes("--hosted"),
+      prompt = args.includes("--prompt");
+    const accounts = prompt
+      ? await promptAccounts(hosted ? HOSTED : LOCAL)
+      : process.env;
+    await verifyFinalRelease({
+      hosted,
+      strict: prompt || args.includes("--strict"),
+      env: accounts,
+    });
   } catch (e) {
     console.error(
       "FAIL: final release check:",

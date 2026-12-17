@@ -1,3 +1,8 @@
+import { progressRows } from "./discovery.js";
+const instant = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}T/.test(value) &&
+  Number.isFinite(Date.parse(value));
 const integer = (n) => Number.isSafeInteger(n) && n >= 0;
 const fraction = (n) =>
   typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
@@ -10,13 +15,21 @@ export function parseEvaluationReport(text) {
     r.mode !== "test" ||
     r.protocol !== "chronological-global-80-20" ||
     !["evaluated", "insufficient_data"].includes(r.status) ||
-    !Number.isFinite(Date.parse(r.generatedAt)) ||
-    !(r.cutoff === null || Number.isFinite(Date.parse(r.cutoff))) ||
+    !instant(r.generatedAt) ||
+    !(r.cutoff === null || instant(r.cutoff)) ||
     !["catalogue", "available", "trainEvents", "testEvents"].every((k) =>
       integer(r[k]),
     ) ||
     r.available > r.catalogue ||
     !["warm", "cold", "alsEligible"].every((k) => integer(r.cohorts?.[k])) ||
+    r.cohorts.alsEligible > r.cohorts.warm ||
+    r.cohorts.warm + r.cohorts.cold > r.testEvents ||
+    (r.status === "evaluated" &&
+      (!r.cutoff || !r.trainEvents || !r.testEvents || !r.available)) ||
+    "data" in r ||
+    "interactions" in r ||
+    "users" in r ||
+    "ratings" in r ||
     !Array.isArray(r.results) ||
     r.results.length > 48
   )
@@ -68,7 +81,33 @@ export function parseEvaluationReport(text) {
       )
     )
       throw new Error("Invalid readiness result.");
+    if (x.mode !== undefined && x.mode !== "test")
+      throw new Error("Incorrect report scope");
+    let minimums;
+    if (x.minimums !== undefined) {
+      const rows = progressRows(x);
+      if (
+        !rows.length ||
+        !integer(x.minimums.distinctProductsPerBuyer) ||
+        !x.minimums.distinctProductsPerBuyer ||
+        rows.every((row) => row.remaining === 0) !== x.ready
+      )
+        throw new Error("Inconsistent readiness");
+      const {
+        buyers,
+        distinctProductsPerBuyer,
+        sharedProducts,
+        distinctPairs,
+      } = x.minimums;
+      minimums = {
+        buyers,
+        distinctProductsPerBuyer,
+        sharedProducts,
+        distinctPairs,
+      };
+    }
     return {
+      minimums,
       ready: x.ready,
       eligibleBuyers: x.eligibleBuyers,
       sharedProducts: x.sharedProducts,
@@ -85,6 +124,21 @@ export function parseEvaluationReport(text) {
     ].includes(r.alsStatus)
   )
     throw new Error("Invalid training status.");
+  const full = readiness(r.readiness),
+    training = readiness(r.trainingReadiness);
+  if (
+    ["eligibleBuyers", "distinctPairs", "sharedProducts"].some(
+      (key) => training[key] > full[key],
+    ) ||
+    (training.minimums &&
+      full.minimums &&
+      JSON.stringify(training.minimums) !== JSON.stringify(full.minimums)) ||
+    (r.alsStatus === "trained_on_holdout_prefix" && !training.ready) ||
+    (r.alsStatus !== "trained_on_holdout_prefix" &&
+      (r.cohorts.alsEligible ||
+        results.some((x) => ["als", "hybrid"].includes(x.method))))
+  )
+    throw new Error("Inconsistent training report");
   return {
     status: r.status,
     generatedAt: r.generatedAt,
@@ -99,8 +153,8 @@ export function parseEvaluationReport(text) {
       alsEligible: r.cohorts.alsEligible,
     },
     alsStatus: r.alsStatus,
-    readiness: readiness(r.readiness),
-    trainingReadiness: readiness(r.trainingReadiness),
+    readiness: full,
+    trainingReadiness: training,
     results,
   };
 }

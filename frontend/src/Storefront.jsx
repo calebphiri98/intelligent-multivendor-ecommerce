@@ -128,7 +128,7 @@ function Status({ state, children }) {
   return children;
 }
 export function Header() {
-  const { user, notice, signOut } = useAuth();
+  const { user, notice, signOut, restoring } = useAuth();
   const nav = useNavigate(),
     loc = useLocation();
   const [q, setQ] = useState(""),
@@ -162,7 +162,9 @@ export function Header() {
               Home
             </NavLink>
             <NavLink to="/shop">Shop</NavLink>
-            {!user && <NavLink to="/register/seller">Become a seller</NavLink>}
+            {!restoring && !user && (
+              <NavLink to="/register/seller">Become a seller</NavLink>
+            )}
             {user?.roles.includes("buyer") && (
               <NavLink to="/account">Buyer account</NavLink>
             )}
@@ -196,8 +198,12 @@ export function Header() {
             />
           </form>
           <div className="accountlinks omni-account">
-            <ShoppingLinks />
-            {user ? (
+            {!restoring && <ShoppingLinks />}
+            {restoring ? (
+              <span className="omni-restoring" role="status">
+                Checking session…
+              </span>
+            ) : user ? (
               <>
                 <Link className="omni-account-link" to={roleHome(user.roles)}>
                   <Icon name="user" />

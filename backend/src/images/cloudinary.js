@@ -107,7 +107,7 @@ export function createCloudinaryStore(sdk, config, request = globalThis.fetch) {
         const url = new URL(
           sdk.utils.private_download_url(id, "webp", {
             ...opts,
-            expires_at: Math.floor(Date.now() / 1000) + 60,
+            expires_at: Math.floor(Date.now() / 1000) + 300,
           }),
         );
         if (

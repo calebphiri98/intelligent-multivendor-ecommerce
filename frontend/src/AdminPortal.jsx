@@ -1,3 +1,6 @@
+import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
+import { Readiness } from "./Readiness.jsx";
+import { sandboxCategory } from "./discovery.js";
 import { AIEvaluation } from "./AIEvaluation.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -101,7 +104,7 @@ function useAction() {
       setBusy(false);
     }
   }
-  return { run, busy, error, notice };
+  return { run, busy, error, notice, clearError: () => setError("") };
 }
 function Feedback({ a }) {
   return (
@@ -624,6 +627,190 @@ function CategoryRow({ c, reload }) {
     </form>
   );
 }
+function BuyerAccess() {
+  const lookup = useAction(),
+    update = useAction();
+  const [buyer, setBuyer] = useState(null),
+    [result, setResult] = useState("");
+  const busy = lookup.busy || update.busy;
+  function search(event) {
+    event.preventDefault();
+    setBuyer(null);
+    update.clearError();
+    setResult("");
+    const email = values(event).email.trim();
+    lookup.run("/admin/buyers/lookup", { email }, (data) => {
+      setBuyer(data.buyer);
+      if (!data.buyer)
+        setResult("No individual buyer account matched this email.");
+    });
+  }
+  function apply(event) {
+    event.preventDefault();
+    const reason = values(event).reason.trim();
+    const action = buyer.status === "active" ? "suspend" : "reactivate";
+    if (reason.length < 5) {
+      setResult("Enter a reason of at least five characters.");
+      return;
+    }
+    if (
+      !window.confirm(
+        (action === "suspend" ? "Suspend access for " : "Restore access for ") +
+          buyer.email +
+          "?",
+      )
+    )
+      return;
+    setResult("");
+    update.run(
+      "/admin/buyers/" + enc(buyer.id) + "/access",
+      { action, reason, version: buyer.version },
+      (data) => {
+        setBuyer(null);
+        setResult(
+          data.status === "suspended"
+            ? "Access suspended. All sessions have ended."
+            : "Access restored. The buyer can sign in again.",
+        );
+      },
+    );
+  }
+  return (
+    <>
+      <h1>Buyer accounts</h1>
+      <section className="buyer-panel">
+        <h2>Find a buyer</h2>
+        <p className="muted">
+          Enter the exact email address. Seller profiles and administrator
+          accounts are managed separately.
+        </p>
+        <form
+          className="buyer-form buyer-lookup"
+          onSubmit={search}
+          onChange={() => {
+            setBuyer(null);
+            setResult("");
+          }}
+        >
+          <Field
+            title="Buyer email"
+            name="email"
+            type="email"
+            autoComplete="off"
+            maxLength={254}
+            disabled={busy}
+          />
+          <button className="primary" disabled={busy}>
+            {lookup.busy ? "Looking up…" : "Find buyer"}
+          </button>
+        </form>
+        {lookup.error && (
+          <p className="error" role="alert">
+            {lookup.error}
+          </p>
+        )}
+        {result && (
+          <p className="notice" role="status">
+            {result}
+          </p>
+        )}
+      </section>
+      {buyer && (
+        <section className="buyer-panel">
+          <div className="ai-head">
+            <h2>{buyer.name}</h2>
+            <span
+              className={
+                buyer.status === "active" ? "ai-state is-ready" : "ai-state"
+              }
+            >
+              {label(buyer.status)}
+            </span>
+          </div>
+          <p>{buyer.email}</p>
+          {["active", "suspended"].includes(buyer.status) ? (
+            <>
+              <p className="muted">
+                {buyer.status === "active"
+                  ? "Suspension signs this buyer out and blocks new sign-ins. Existing orders remain in place."
+                  : "Restoring access requires the buyer to sign in again. Old sessions stay closed."}
+              </p>
+              <form className="buyer-form access-decision" onSubmit={apply}>
+                <label>
+                  Reason for this decision
+                  <textarea
+                    name="reason"
+                    required
+                    rows={3}
+                    minLength={5}
+                    maxLength={500}
+                    disabled={busy}
+                  />
+                </label>
+                <p className="small muted">
+                  The reason is saved in the audit log. Leave out private
+                  details.
+                </p>
+                <button className="primary" disabled={busy}>
+                  {update.busy
+                    ? "Saving…"
+                    : buyer.status === "active"
+                      ? "Suspend access"
+                      : "Restore access"}
+                </button>
+              </form>
+              {update.error && (
+                <p className="error" role="alert">
+                  {update.error}
+                </p>
+              )}
+            </>
+          ) : (
+            <p className="muted">
+              Access changes are unavailable for this account.
+            </p>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+function SandboxReview({ category, reload }) {
+  const a = useAction();
+  return (
+    <section className="buyer-panel sandbox-review">
+      <span className="omni-kicker">Catalogue review</span>
+      <h2>Sandbox listing detected</h2>
+      <p>
+        <strong>{category.name}</strong> has one associated product. Hiding the
+        category removes both from shopping and recommendations. You can restore
+        it by setting the category to Active.
+      </p>
+      <button
+        className="secondary"
+        disabled={a.busy}
+        onClick={() => {
+          if (
+            window.confirm(
+              "Hide " +
+                category.name +
+                " and its test listing? Order history will be preserved.",
+            )
+          ) {
+            a.run(
+              "/admin/categories/" + enc(category.id) + "/hide-sandbox",
+              { slug: category.slug },
+              reload,
+            );
+          }
+        }}
+      >
+        {a.busy ? "Checking category…" : "Hide sandbox listing"}
+      </button>
+      <Feedback a={a} />
+    </section>
+  );
+}
 function Categories() {
   const s = useRead("/admin/category-supervision"),
     [q, setQ] = useState("");
@@ -645,6 +832,9 @@ function Categories() {
       <Read s={s}>
         {(d) => (
           <>
+            {d.items.filter(sandboxCategory).map((c) => (
+              <SandboxReview key={c.id} category={c} reload={s.reload} />
+            ))}
             {d.items
               .filter((c) =>
                 [c.name, c.creator_name, c.slug].some((v) =>
@@ -1156,28 +1346,46 @@ function Case() {
 }
 function RecommendationMetrics() {
   const s = useRead("/admin/recommendation-metrics");
+  const readiness = useRead("/admin/recommendation-readiness");
+  const { user } = useAuth();
   return (
     <>
-      <h1>Recommendation performance</h1>
-      <AIEvaluation />
-      <p className="muted">
-        Development mode · Last 30 days · Consented activity only
-      </p>
-      <button className="secondary" onClick={s.reload}>
-        Refresh
-      </button>
+      <div className="ai-head">
+        <h1>Recommendation performance</h1>
+        <button
+          className="secondary"
+          disabled={s.loading || readiness.loading}
+          onClick={() => {
+            s.reload();
+            readiness.reload();
+          }}
+        >
+          Refresh data
+        </button>
+      </div>
+      <Read s={readiness}>{(data) => <Readiness data={data} />}</Read>
+      <AIEvaluation key={user.id} />
       <Read s={s}>
         {(d) => (
           <div className="buyer-panel">
-            <p>
-              Impressions count cards visible in the viewport. Click rate uses
-              clicked items with a recorded impression; it is not purchase
-              conversion or recommendation accuracy.
+            <span className="omni-kicker">
+              {d.mode === "live" ? "Live" : "Test"} · Last 30 days
+            </span>
+            <h2>Recommendation engagement</h2>
+            <p className="muted">
+              Only consenting buyers are counted. A matched click follows a
+              recorded impression for the same item and run. Click rate measures
+              engagement. Use the offline report to assess ranking quality.
             </p>
             {!d.items.length ? (
               <p>No recommendation feedback yet.</p>
             ) : (
-              <div className="table-scroll">
+              <div
+                className="table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Engagement figures"
+              >
                 <table>
                   <thead>
                     <tr>
@@ -1217,6 +1425,7 @@ function RecommendationMetrics() {
 function Workspace() {
   const links = [
     ["/admin", "Overview"],
+    ["/admin/buyers", "Buyers"],
     ["/admin/sellers", "Sellers"],
     ["/admin/categories", "Categories"],
     ["/admin/products", "Product moderation"],
@@ -1230,17 +1439,21 @@ function Workspace() {
   ];
   return (
     <section className="section buyer-workspace seller-workspace omni-workspace admin-workspace">
-      <aside className="buyer-sidebar" aria-label="Admin workspace navigation">
+      <WorkspaceNavigation
+        className="buyer-sidebar"
+        aria-label="Admin workspace navigation"
+      >
         <strong>Administrator workspace</strong>
         {links.map(([to, n]) => (
           <NavLink key={to} to={to} end={to === "/admin"}>
             {n}
           </NavLink>
         ))}
-      </aside>
+      </WorkspaceNavigation>
       <div className="buyer-content">
         <Routes>
           <Route index element={<Report overview />} />
+          <Route path="buyers" element={<BuyerAccess />} />
           <Route path="sellers" element={<Sellers />} />
           <Route path="sellers/:id" element={<SellerDetail />} />
           <Route path="categories" element={<Categories />} />

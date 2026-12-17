@@ -17,6 +17,7 @@ import { readConfig } from "./config/env.js";
 import { createPool } from "./db/pool.js";
 import { verifyReleaseMigrations } from "./db/release-readiness.js";
 import { createApp } from "./app.js";
+import { createBuyerAdmin } from "./admin/buyers.js";
 import { createAuthService } from "./auth/service.js";
 import { createSellerService } from "./sellers/service.js";
 import { createCatalogueService } from "./catalogue/service.js";
@@ -58,6 +59,7 @@ try {
     productionCandidate: production,
     renderDemo,
     checkDatabase,
+    buyerAdminService: createBuyerAdmin(pool),
     categoryRequestService: createCategoryRequestService(pool),
     authService: createAuthService(pool, { sendReset }),
     sellerService: createSellerService(pool),
@@ -135,7 +137,7 @@ try {
   process.once("SIGTERM", shutdown);
 } catch (error) {
   console.error(
-    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–23; check optional SMTP settings.",
+    "Startup failed. Check backend/.env, Neon connectivity and migrations 1–24. Check optional email settings.",
     { code: error.code ?? "CONFIG_OR_CONNECTION" },
   );
   if (pool) await pool.end();

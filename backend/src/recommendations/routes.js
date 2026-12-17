@@ -5,6 +5,13 @@ export function registerRecommendationRoutes(app, auth, service) {
   );
   if (auth)
     app.get(
+      "/api/v1/admin/recommendation-readiness",
+      requireAuth(auth),
+      requireRole("admin"),
+      async (req, res) => res.json(await service.readiness(req.auth)),
+    );
+  if (auth)
+    app.get(
       "/api/v1/admin/recommendation-metrics",
       requireAuth(auth),
       requireRole("admin"),

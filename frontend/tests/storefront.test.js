@@ -123,7 +123,10 @@ test("storefront retains existing recommendation and consent-aware browsing inte
   );
   assert.match(source, /<Recommendations\s*\/>/);
   assert.match(source, /<ShoppingLinks\s*\/>/);
-  assert.match(source, /useBehaviourEvent\('search', f\.categoryId,/);
+  assert.match(
+    source,
+    /useBehaviourEvent\(\s*["']search["'],\s*f\.categoryId,/,
+  );
   assert.match(source, /data\.path === path/);
   assert.match(source, /imagePath\(p\.id, p\.image_id\)/);
 });

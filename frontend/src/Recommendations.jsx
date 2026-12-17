@@ -98,7 +98,10 @@ export function Recommendations({ productId }) {
     return null;
   const { method, items, runId } = state.data;
   const feedback =
-    !productId && buyerId && runId
+    !productId &&
+    buyerId &&
+    runId &&
+    ["content", "hybrid", "collaborative"].includes(method)
       ? {
           runId,
           send: (product, event) =>
@@ -112,20 +115,35 @@ export function Recommendations({ productId }) {
             }),
         }
       : null;
+  const popular = !productId && method === "popularity";
   // Home already has a recent-products section, so do not duplicate fallback items.
   if (method === "recent") return null;
   return (
     <section
       className="section omni-recommendations"
-      aria-label={productId ? "Similar products" : "Recommended for you"}
+      aria-label={
+        productId
+          ? "Similar products"
+          : popular
+            ? "Popular right now"
+            : "Recommended for you"
+      }
     >
       <div className="sectiontitle">
         <div>
-          <h2>{productId ? "Similar products" : "Recommended for you"}</h2>
+          <h2>
+            {productId
+              ? "Similar products"
+              : popular
+                ? "Popular right now"
+                : "Recommended for you"}
+          </h2>
           <p className="muted small">
             {productId
               ? "Related products from our marketplace."
-              : "Based on your enabled shopping preferences."}
+              : popular
+                ? "Viewed by several shoppers in the last 30 days."
+                : "Based on your enabled shopping preferences."}
           </p>
         </div>
       </div>

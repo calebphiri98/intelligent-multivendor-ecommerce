@@ -21,6 +21,13 @@ async function call(path, method = "GET", body, token, expected = 200) {
   return r.status === 204 ? null : r.json();
 }
 try {
+  if (
+    process.env.NODE_ENV === "production" ||
+    process.env.OMNISHOP_ISOLATED_ORDERS !== "YES"
+  )
+    throw new Error(
+      "Use a disposable local test database and explicitly enable OMNISHOP_ISOLATED_ORDERS",
+    );
   const email = process.env.MARKETPLACE_SMOKE_ADMIN_EMAIL,
     password = process.env.MARKETPLACE_SMOKE_ADMIN_PASSWORD;
   if (!email || !password)
@@ -66,10 +73,10 @@ try {
   }
   const cat = (
     await call(
-      "/admin/categories",
+      "/seller/categories",
       "POST",
-      { name: `Checkout test ${suffix}`, slug: `checkout-test-${suffix}` },
-      at,
+      { name: `Checkout test ${suffix}` },
+      s1,
       201,
     )
   ).category;

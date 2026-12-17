@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { Progress } from "./Readiness.jsx";
 import { parseEvaluationReport } from "./evaluation-report.js";
 const pct = (x) => `${(100 * x).toFixed(2)}%`;
 const names = {
@@ -13,6 +14,13 @@ export function AIEvaluation() {
     [k, setK] = useState(8),
     [cohort, setCohort] = useState("all"),
     generation = useRef(0);
+  const upload = useRef(null);
+  function clear() {
+    generation.current++;
+    upload.current.value = "";
+    setError("");
+    setReport(null);
+  }
   async function open(e) {
     const g = ++generation.current;
     const file = e.target.files?.[0];
@@ -22,7 +30,15 @@ export function AIEvaluation() {
     try {
       if (file.size > 200000) throw new Error();
       const data = parseEvaluationReport(await file.text());
-      if (g === generation.current) setReport(data);
+      if (g === generation.current) {
+        setReport(data);
+        setCohort("all");
+        setK(
+          data.results.some((row) => row.k === 8)
+            ? 8
+            : (data.results[0]?.k ?? 8),
+        );
+      }
     } catch {
       if (g === generation.current)
         setError(
@@ -32,16 +48,29 @@ export function AIEvaluation() {
   }
   return (
     <section className="buyer-panel ai-evaluation">
-      <h2>Offline recommendation evaluation</h2>
+      <div className="ai-head">
+        <div>
+          <span className="omni-kicker">Ranking quality</span>
+          <h2>Offline recommendation evaluation</h2>
+        </div>
+        {(report || error) && (
+          <button type="button" className="secondary" onClick={clear}>
+            Clear report
+          </button>
+        )}
+      </div>
       <p className="muted">
-        Import the aggregate report produced by the local evaluation script. The
-        file is read in this browser only; no report or buyer history is
-        uploaded. Offline relevance is measured using future unseen product
-        views, not purchases.
+        Choose evaluation-test.json to compare recommendations with later views
+        of unseen products. Your file stays in this tab.
       </p>
       <label>
         Aggregate evaluation report
-        <input type="file" accept=".json,application/json" onChange={open} />
+        <input
+          ref={upload}
+          type="file"
+          accept=".json,application/json"
+          onChange={open}
+        />
       </label>
       {error && (
         <p role="alert" className="status">
@@ -67,11 +96,6 @@ export function AIEvaluation() {
               ["Training events", report.trainEvents],
               ["Held-out events", report.testEvents],
               ["Evaluable buyers", report.cohorts.warm + report.cohorts.cold],
-              ["ALS-ready buyers (full)", report.readiness.eligibleBuyers],
-              [
-                "ALS-ready buyers (prefix)",
-                report.trainingReadiness.eligibleBuyers,
-              ],
             ].map(([label, value]) => (
               <div key={label}>
                 <span>{label}</span>
@@ -79,13 +103,21 @@ export function AIEvaluation() {
               </div>
             ))}
           </div>
-          <p>
-            Full dataset:{" "}
-            {report.readiness.ready
-              ? "passes readiness heuristic"
-              : "insufficient for collaborative training"}
-            . Holdout training: {report.alsStatus.replaceAll("_", " ")}.
-          </p>
+          <details className="ai-breakdown">
+            <summary>Training data in this report</summary>
+            <h3>Full snapshot</h3>
+            <Progress data={report.readiness} />
+            <h3>Earlier events used to train the model</h3>
+            <Progress data={report.trainingReadiness} />
+            <p>ALS status · {report.alsStatus.replaceAll("_", " ")}</p>
+          </details>
+          {report.status === "evaluated" &&
+            report.cohorts.warm + report.cohorts.cold === 1 && (
+              <p className="ai-warning" role="status">
+                Only one buyer was evaluated. Use these results to check the
+                workflow. More buyers are needed to compare ranking quality.
+              </p>
+            )}
           {report.status !== "evaluated" ? (
             <p role="status">
               Insufficient unseen held-out product views. No accuracy metrics
@@ -120,7 +152,12 @@ export function AIEvaluation() {
                   </select>
                 </label>
               </div>
-              <div className="table-scroll">
+              <div
+                className="table-scroll"
+                tabIndex={0}
+                role="region"
+                aria-label="Offline ranking results"
+              >
                 <table>
                   <thead>
                     <tr>
@@ -156,13 +193,11 @@ export function AIEvaluation() {
             </>
           )}
           <p className="muted small">
-            Global chronological split by distinct event timestamps; current
-            catalogue availability; previously viewed items excluded. ALS is
-            trained only on the earlier events. Offline cold-start uses the
-            training-period popularity baseline (the existing live storefront
-            uses recent stock). ALS-only may return no items for unknown buyers.
-            Ranking time excludes network, database and model training. This
-            report is local, imported and not independently authenticated.
+            The split uses the earliest 80% of distinct timestamps for training.
+            Previously viewed items are excluded. Offline popularity uses
+            earlier views. Storefront popularity uses the last 30 days. Ranking
+            time excludes network, database and training time. This imported
+            report is unverified.
           </p>
         </>
       )}

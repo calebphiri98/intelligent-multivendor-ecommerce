@@ -1,3 +1,4 @@
+import { readinessForAdmin, popularFallback } from "./discovery.js";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -40,13 +41,25 @@ export function rankBuyer(
   const categoryScores = new Map(),
     viewed = new Map();
   if (interests?.enabled === true && Array.isArray(interests.events)) {
-    for (const event of interests.events.slice(0, 200)) {
+    // Use the buyer's latest observed timestamp so offline replay cannot see future events.
+    const history = interests.events.slice(0, 200);
+    const latest = Math.max(
+      ...history.map((e) => Date.parse(e.occurred_at)).filter(Number.isFinite),
+    );
+    for (const event of history) {
+      const time = Date.parse(event.occurred_at);
+      const weight = Number.isFinite(time)
+        ? 2 ** -Math.min(12, (latest - time) / (30 * 86400000))
+        : 1;
       if (event.event_type === "view" && byId.has(event.product_id))
-        viewed.set(event.product_id, (viewed.get(event.product_id) ?? 0) + 1);
+        viewed.set(
+          event.product_id,
+          (viewed.get(event.product_id) ?? 0) + weight,
+        );
       if (event.event_type === "search" && event.category_id)
         categoryScores.set(
           event.category_id,
-          (categoryScores.get(event.category_id) ?? 0) + 1,
+          (categoryScores.get(event.category_id) ?? 0) + weight,
         );
     }
   }
@@ -212,12 +225,23 @@ export function createRecommendationService(
         signal,
         true,
       );
-      if (!rankedScores?.length || result.method === "recent") return result;
+      if (result.method === "recent")
+        return popularFallback(
+          pool,
+          auth.user.id,
+          mode,
+          rows,
+          interests,
+          result,
+          card,
+          signal?.seen,
+        );
+      if (!rankedScores?.length) return result;
       // A fresh consent check in the database is required before emitting a run.
       const version = createHash("sha256")
         .update(
           JSON.stringify([
-            "serving-v2",
+            "serving-v3",
             key,
             result.method,
             result.method === "content" ? null : signature,
@@ -237,6 +261,9 @@ export function createRecommendationService(
         /* Optional feedback failure must not break shopping. */
       }
       return rankBuyer(rows, model, null, 8);
+    },
+    readiness(auth) {
+      return readinessForAdmin(pool, auth, mode);
     },
     async metrics(auth) {
       if (!auth?.user?.roles?.includes("admin"))
