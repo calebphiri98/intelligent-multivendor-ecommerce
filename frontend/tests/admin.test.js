@@ -12,6 +12,10 @@ import {
   categoryEdit,
   adminNext,
   adminFulfilment,
+  adminCancellationAvailable,
+  adminCancellation,
+  adminStatusSteps,
+  adminStatusExplanation,
 } from "../src/admin.js";
 test("seller moderation permits only legal state transitions", () => {
   assert.deepEqual(sellerActions("pending"), ["approve", "reject"]);
@@ -125,4 +129,122 @@ test("administrative receipt differs for collection and delivery", () => {
     },
   );
   assert.equal(adminNext({ ...g, status: "delivered" }), null);
+});
+
+test("admin status workflow explains payment holds and terminal states", () => {
+  assert.match(
+    adminStatusExplanation({ status: "pending", payment_eligible: false }),
+    /verified payment/,
+  );
+  assert.match(
+    adminStatusExplanation({ status: "delivered", payment_eligible: true }),
+    /No further/,
+  );
+  assert.equal(
+    adminNext({
+      status: "pending",
+      payment_eligible: true,
+      fulfillment_method: "delivery",
+    }),
+    "confirmed",
+  );
+  assert.deepEqual(adminStatusSteps({ fulfillment_method: "collection" }), [
+    "pending",
+    "confirmed",
+    "processing",
+    "ready",
+    "delivered",
+  ]);
+  assert.ok(
+    adminStatusSteps({ fulfillment_method: "delivery" }).includes("dispatched"),
+  );
+});
+test("admin cancellation requests limited to early unverified groups; reason required", () => {
+  const pending = { status: "pending", payment_eligible: false };
+  assert.deepEqual(adminCancellation(pending, "  Buyer request  "), {
+    reason: "Buyer request",
+  });
+  assert.throws(() => adminCancellation(pending, ""));
+  for (const group of [
+    { status: "pending", payment_eligible: true },
+    { status: "processing", payment_eligible: false },
+    { status: "cancelled", payment_eligible: false },
+    { status: "pending" },
+  ]) {
+    assert.equal(adminCancellationAvailable(group), false);
+    assert.throws(() => adminCancellation(group, "test"));
+  }
+});
+
+test("administrator selects actual forward status without intermediate steps", async () => {
+  const { adminStatusChoices, adminSelectedFulfilment } =
+    await import("../src/admin.js");
+  const pending = {
+    status: "pending",
+    payment_eligible: true,
+    fulfillment_method: "delivery",
+  };
+  assert.deepEqual(adminStatusChoices(pending), [
+    "confirmed",
+    "processing",
+    "ready",
+    "dispatched",
+    "delivered",
+  ]);
+  assert.deepEqual(
+    adminSelectedFulfilment(pending, "processing", "  Preparing order  "),
+    {
+      expectedStatus: "pending",
+      status: "processing",
+      reason: "Preparing order",
+    },
+  );
+  assert.deepEqual(
+    adminSelectedFulfilment(pending, "delivered", "Receipt confirmed"),
+    {
+      expectedStatus: "pending",
+      status: "delivered",
+      reason: "Receipt confirmed",
+    },
+  );
+  assert.throws(() => adminSelectedFulfilment(pending, "dispatched", "Sent"));
+  assert.deepEqual(
+    adminSelectedFulfilment(pending, "dispatched", "Sent", "Carrier", "REF"),
+    {
+      expectedStatus: "pending",
+      status: "dispatched",
+      reason: "Sent",
+      carrier: "Carrier",
+      trackingReference: "REF",
+    },
+  );
+  assert.throws(() =>
+    adminSelectedFulfilment(
+      { ...pending, status: "processing" },
+      "confirmed",
+      "Rewind",
+    ),
+  );
+  assert.throws(() =>
+    adminSelectedFulfilment(
+      { ...pending, payment_eligible: false },
+      "processing",
+      "No payment",
+    ),
+  );
+  assert.throws(() =>
+    adminSelectedFulfilment(
+      { ...pending, status: "cancelled" },
+      "delivered",
+      "Invalid",
+    ),
+  );
+  assert.throws(() =>
+    adminSelectedFulfilment(
+      { ...pending, fulfillment_method: "collection" },
+      "dispatched",
+      "Invalid",
+    ),
+  );
+  assert.throws(() => adminSelectedFulfilment(pending, "delivered", ""));
 });

@@ -1,0 +1,262 @@
+.ad-dashboard {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+  color: #1c242b;
+}
+.ad-dashboard .notice,
+.ad-dashboard .seller-metrics {
+  margin: 0;
+}
+.ad-section {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+}
+.ad-section > h2,
+.ad-card h2 {
+  font-size: 1.15rem;
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.ad-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 1rem;
+  align-items: stretch;
+  min-width: 0;
+}
+.ad-card {
+  background: #fff;
+  border: 1px solid #deded8;
+  border-radius: 12px;
+  padding: 1.15rem;
+  min-width: 0;
+  box-shadow: 0 2px 8px #14243b07;
+}
+.ad-card h3 {
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 0;
+  font-weight: 650;
+}
+.ad-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.ad-heading > strong {
+  color: #14243b;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ad-heading p {
+  color: #5d6268;
+  font-size: 0.85rem;
+  margin: 0.3rem 0 0;
+}
+.ad-breakdown,
+.ad-ranked {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+.ad-breakdown li > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+  text-transform: capitalize;
+}
+.ad-track {
+  height: 7px;
+  border-radius: 10px;
+  background: #edede8;
+  margin-top: 0.42rem;
+  overflow: hidden;
+}
+.ad-track i {
+  height: 100%;
+  background: #314b62;
+  display: block;
+  border-radius: 10px;
+}
+.ad-ranked {
+  margin-top: 0.85rem;
+  gap: 0;
+}
+.ad-ranked li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid #edede8;
+  font-size: 0.88rem;
+  min-width: 0;
+}
+.ad-ranked li:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.ad-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ad-name small {
+  display: block;
+  color: #62686d;
+  margin-top: 0.25rem;
+}
+.ad-ranked strong {
+  white-space: normal;
+  text-align: right;
+  flex: none;
+  max-width: 50%;
+  overflow-wrap: anywhere;
+  color: #14243b;
+  font-variant-numeric: tabular-nums;
+}
+.ad-card a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #14243b;
+}
+.ad-empty {
+  color: #62686d;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+.ad-chart {
+  display: flex;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 1rem 0;
+}
+.ad-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #62686d;
+  text-align: right;
+  padding-bottom: 1.55rem;
+  flex: none;
+  max-width: 38%;
+}
+.ad-plot {
+  flex: 1;
+  min-width: 0;
+}
+.ad-bars {
+  height: 170px;
+  display: flex;
+  gap: clamp(1px, 0.35vw, 5px);
+  align-items: stretch;
+  border-bottom: 1px solid #a9afb6;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent calc(50% - 1px),
+    #e7e7e3 calc(50% - 1px),
+    #e7e7e3 50%
+  );
+}
+.ad-bar-cell {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+}
+.ad-bar-cell i {
+  background: #14243b;
+  display: block;
+  width: 100%;
+  border-radius: 3px 3px 0 0;
+}
+.ad-dates {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #62686d;
+  font-size: 0.72rem;
+  margin-top: 0.45rem;
+}
+.ad-details {
+  border-top: 1px solid #deded8;
+  padding-top: 0.8rem;
+}
+.ad-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: #14243b;
+}
+.ad-details summary:focus-visible {
+  outline: 2px solid #14243b;
+  outline-offset: 4px;
+}
+.ad-table-wrap {
+  overflow: auto;
+  max-width: 100%;
+  margin-top: 0.8rem;
+}
+.ad-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  min-width: 220px;
+}
+.ad-card th {
+  background: #f3f3f0;
+  text-align: left;
+  color: #39434b;
+  font-weight: 600;
+}
+.ad-card td,
+.ad-card th {
+  padding: 0.65rem 0.7rem;
+  border-bottom: 1px solid #edede8;
+  overflow-wrap: anywhere;
+}
+.ad-card td:last-child,
+.ad-card th:last-child {
+  text-align: right;
+}
+.ad-stock-label {
+  display: inline-block;
+  background: #f7ecdc;
+  color: #735019;
+  font-size: 0.78rem;
+  font-weight: 650;
+  border-radius: 5px;
+  padding: 0.3rem 0.55rem;
+  white-space: nowrap;
+}
+@media (max-width: 500px) {
+  .ad-card {
+    padding: 0.9rem;
+  }
+  .ad-chart {
+    gap: 0.35rem;
+  }
+  .ad-bars {
+    height: 125px;
+  }
+  .ad-axis {
+    font-size: 0.65rem;
+  }
+  .ad-dates {
+    font-size: 0.65rem;
+  }
+  .ad-card td,
+  .ad-card th {
+    padding: 0.5rem 0.35rem;
+  }
+}

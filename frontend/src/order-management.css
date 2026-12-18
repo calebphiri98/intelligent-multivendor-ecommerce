@@ -1,0 +1,39 @@
+.om-panel {
+  display: grid;
+  gap: 0.7rem;
+}
+.om-panel h2,
+.om-panel h3,
+.om-panel p {
+  margin: 0;
+}
+.om-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+.om-actions button {
+  max-width: 100%;
+  margin: 0;
+}
+.om-confirm {
+  display: grid;
+  gap: 0.75rem;
+  background: #f3f3f0;
+  border: 1px solid #deded8;
+  border-radius: 8px;
+  padding: 1rem;
+}
+.om-confirm h3 {
+  font-size: 1rem;
+}
+.om-status {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 0.3rem 0.55rem;
+  background: #eeece5;
+  color: #14243b;
+  font-size: 0.8rem;
+  text-transform: capitalize;
+}

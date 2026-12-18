@@ -216,6 +216,7 @@ export function GroupTracking({ group, order, onChange }) {
                     "delivered",
                   ];
           const index = steps.indexOf(g.status);
+          const recorded = new Set((g.history || []).map((h) => h.to_status));
           return (
             <>
               <h3>Order tracking · {label(g.fulfillment_method)}</h3>
@@ -224,8 +225,18 @@ export function GroupTracking({ group, order, onChange }) {
               ) : (
                 <ol className="buyer-timeline">
                   {steps.map((step, i) => (
-                    <li key={step} className={i <= index ? "reached" : ""}>
-                      {label(step)} {i === index && <strong> — Current</strong>}
+                    <li
+                      key={step}
+                      className={
+                        i === index || recorded.has(step) ? "reached" : ""
+                      }
+                    >
+                      {label(step)}{" "}
+                      {i === index ? (
+                        <strong> — Current</strong>
+                      ) : i < index && !recorded.has(step) ? (
+                        " — Not recorded"
+                      ) : null}
                     </li>
                   ))}
                 </ol>

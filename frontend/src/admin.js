@@ -95,3 +95,67 @@ export function adminFulfilment(g, reason, carrier = "", tracking = "") {
     reason: text(reason, 500),
   };
 }
+
+// Cancellation requests are only offered for early, unverified groups. The
+// database must still check payment history and external checkout references.
+export function adminCancellationAvailable(g) {
+  return (
+    g?.payment_eligible === false && ["pending", "confirmed"].includes(g.status)
+  );
+}
+export function adminCancellation(g, reason) {
+  if (!adminCancellationAvailable(g))
+    throw new Error("Cancellation is not available for this order.");
+  return { reason: text(reason, 500) };
+}
+export function adminStatusSteps(g) {
+  return g?.fulfillment_method === "collection"
+    ? ["pending", "confirmed", "processing", "ready", "delivered"]
+    : [
+        "pending",
+        "confirmed",
+        "processing",
+        "ready",
+        "dispatched",
+        "delivered",
+      ];
+}
+export function adminStatusExplanation(g) {
+  if (g?.status === "cancelled")
+    return "This seller order is cancelled. No further fulfilment updates are allowed.";
+  if (g?.status === "delivered")
+    return "This seller order is delivered. No further fulfilment updates are allowed.";
+  if (g?.payment_eligible !== true)
+    return "Awaiting eligible verified payment. Confirming, processing and dispatching are locked until payment verification succeeds in the configured environment.";
+  if (!adminStatusChoices(g).length)
+    return "No permitted next status. Refresh the order before taking further action.";
+  return "Choose the actual order status and provide an audit reason. You can skip intermediate stages that were not recorded.";
+}
+
+export function adminStatusChoices(g) {
+  if (
+    g?.payment_eligible !== true ||
+    !["delivery", "collection"].includes(g.fulfillment_method)
+  )
+    return [];
+  const steps = adminStatusSteps(g),
+    index = steps.indexOf(g.status);
+  return index < 0 ? [] : steps.slice(index + 1);
+}
+export function adminSelectedFulfilment(
+  g,
+  status,
+  reason,
+  carrier = "",
+  tracking = "",
+) {
+  if (!adminStatusChoices(g).includes(status))
+    throw new Error("This status cannot be selected for the current order.");
+  const body = { expectedStatus: g.status, status, reason: text(reason, 500) };
+  if (status === "dispatched") {
+    body.carrier = text(carrier, 120);
+    const reference = text(tracking, 120, false);
+    if (reference) body.trackingReference = reference;
+  }
+  return body;
+}

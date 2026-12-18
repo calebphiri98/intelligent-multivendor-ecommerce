@@ -139,6 +139,15 @@ export function createOrderService(pool) {
         role,
         id(i),
       ]),
+    manage: (a, i, action) => {
+      if (!["edit", "cancel", "delete"].includes(action))
+        throw bad("Invalid order operation");
+      return run("SELECT marketplace.manage_buyer_order($1,$2,$3) AS result", [
+        actor(a),
+        id(i),
+        action,
+      ]);
+    },
     cancel: (a, role, i, b) => {
       only(b, ["reason"]);
       return run(

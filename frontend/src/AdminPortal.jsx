@@ -1,3 +1,5 @@
+import "./admin-order-status.css";
+import { AdminReportDashboard } from "./AdminReportDashboard.jsx";
 import { ManagementDirectory } from "./ManagementDirectory.jsx";
 import { ManagementTable, StatusBadge } from "./ManagementTable.jsx";
 import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
@@ -26,8 +28,11 @@ import {
   reviewModeration,
   supportUpdate,
   categoryEdit,
-  adminNext,
-  adminFulfilment,
+  adminStatusChoices,
+  adminSelectedFulfilment,
+  adminCancellationAvailable,
+  adminCancellation,
+  adminStatusExplanation,
 } from "./admin.js";
 const enc = encodeURIComponent,
   values = (e) => Object.fromEntries(new FormData(e.currentTarget)),
@@ -205,123 +210,7 @@ function Report({ overview = false }) {
         />
         <button className="primary">Apply</button>
       </form>
-      <Read s={s}>
-        {(d) => (
-          <>
-            <p className="notice">
-              {d.mode === "test"
-                ? "Sandbox report — no real money."
-                : "Live report"}{" "}
-              · {d.from} to {d.to}. Verified payments are not payouts or profit.
-              Current catalogue and inventory snapshots are not mode-specific.
-            </p>
-            <div className="seller-metrics">
-              {[
-                ["Verified paid receipts", money(d.financial.amount)],
-                ["Paid orders", d.financial.orders],
-                ["Units sold", d.financial.units],
-                ["Low-stock SKUs", d.current.lowStockCount],
-              ].map(([n, v]) => (
-                <div key={n} className="buyer-panel">
-                  <span className="muted">{n}</span>
-                  <h2>{v}</h2>
-                </div>
-              ))}
-            </div>
-            <div className="buyer-panel">
-              <h2>Paid order groups</h2>
-              {Object.entries(d.paidOrderGroupsByStatus || {}).map(([k, v]) => (
-                <p key={k}>
-                  {label(k)}: {v}
-                </p>
-              ))}
-              <h2>Sellers by status</h2>
-              {Object.entries(d.current.sellersByStatus || {}).map(([k, v]) => (
-                <p key={k}>
-                  {label(k)}: {v}
-                </p>
-              ))}
-              <h2>Active accounts by role</h2>
-              {Object.entries(d.current.activeAccountsByRole || {}).map(
-                ([k, v]) => (
-                  <p key={k}>
-                    {label(k)}: {v}
-                  </p>
-                ),
-              )}
-              <h2>Support by status</h2>
-              {Object.entries(d.current.supportByStatus || {}).map(([k, v]) => (
-                <p key={k}>
-                  {label(k)}: {v}
-                </p>
-              ))}
-              <h2>Products by status</h2>
-              {Object.entries(d.current.productsByStatus || {}).map(
-                ([k, v]) => (
-                  <p key={k}>
-                    {label(k)}: {v}
-                  </p>
-                ),
-              )}
-            </div>
-            <div className="buyer-panel">
-              <h2>Sales trend</h2>
-              <div className="seller-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Period</th>
-                      <th>Orders</th>
-                      <th>Value</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.salesTrend.map((x) => (
-                      <tr key={x.period}>
-                        <td>{x.period}</td>
-                        <td>{x.orders}</td>
-                        <td>{money(x.amount)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            <div className="buyer-panel">
-              <h2>Top products</h2>
-              {d.topProducts.map((x) => (
-                <p key={x.productId}>
-                  {x.name} · {x.units} units · {money(x.itemValue)}
-                </p>
-              ))}
-              {!d.topProducts.length && <p>No paid sales in this period.</p>}
-              <h2>Top sellers</h2>
-              {(d.topSellers || []).map((x) => (
-                <p key={x.sellerId}>
-                  <Link to={"/admin/sellers/" + x.sellerId}>{x.name}</Link> ·{" "}
-                  {money(x.allocatedValue)} allocated
-                </p>
-              ))}
-              <h2>Top categories</h2>
-              {d.topCategories.map((x) => (
-                <p key={x.categoryId}>
-                  {x.name} · {x.units} units · {money(x.itemValue)}
-                </p>
-              ))}
-            </div>
-            <div className="buyer-panel">
-              <h2>Low stock</h2>
-              {d.current.lowStockItems.map((x) => (
-                <p key={x.skuId}>
-                  <Link to={"/admin/products/" + x.productId}>{x.name}</Link> ·{" "}
-                  {x.skuCode} · {x.stock} remaining
-                </p>
-              ))}
-              {!d.current.lowStockItems.length && <p>No low-stock items.</p>}
-            </div>
-          </>
-        )}
-      </Read>
+      <Read s={s}>{(d) => <AdminReportDashboard data={d} />}</Read>
     </>
   );
 }
@@ -1067,10 +956,10 @@ function Orders() {
     s = useRead(pagePath("/admin/orders", offset));
   return (
     <>
-      <h1>Seller orders</h1>
+      <h1>Orders &amp; payments</h1>
       <p className="muted">
-        Orders are listed by seller group. Payment eligibility is verified
-        separately in the configured environment.
+        Orders are listed by seller group. Select Manage status to update
+        fulfilment, check payment eligibility or request cancellation.
       </p>
       <Read s={s}>
         {(d) => (
@@ -1090,7 +979,12 @@ function Orders() {
                   </td>
                   <td>{money(g.total)}</td>
                   <td>
-                    <Link to={"/admin/orders/" + g.id}>View group</Link>
+                    <Link
+                      className="admin-status-link"
+                      to={"/admin/orders/" + g.id}
+                    >
+                      Manage status
+                    </Link>
                   </td>
                 </tr>
               ))}
@@ -1115,32 +1009,200 @@ function Payment({ orderId, refresh }) {
       <h2>Parent order payment</h2>
       <Feedback a={a} />
       <Read s={s}>
-        {({ payment: p }) => (
-          <>
-            <p>
-              {money(p.amount)} · {label(p.status)} ·{" "}
-              {p.mode === "test" ? "Sandbox" : p.mode}
+        {({ payment: p }) =>
+          p ? (
+            <>
+              <p>
+                {money(p.amount)} · {label(p.status)} ·{" "}
+                {p.mode === "test" ? "Sandbox" : p.mode}
+              </p>
+              <p className="muted">
+                This amount covers the parent order, not just this seller group.
+              </p>
+              <button
+                className="secondary"
+                disabled={a.busy || p.status === "paid"}
+                onClick={() =>
+                  a.run(path + "/verify", {}, () => {
+                    s.reload();
+                    refresh();
+                  })
+                }
+              >
+                Verify with PayChangu
+              </button>
+            </>
+          ) : (
+            <p className="notice">
+              No provider payment record is available for this order.
             </p>
-            <p className="muted">
-              This amount covers the parent order, not just this seller group.
-            </p>
-            <button
-              className="secondary"
-              disabled={a.busy || p.status === "paid"}
-              onClick={() =>
-                a.run(path + "/verify", {}, () => {
-                  s.reload();
-                  refresh();
-                })
-              }
-            >
-              Verify with PayChangu
-            </button>
-          </>
-        )}
+          )
+        }
       </Read>
       <button className="secondary" onClick={s.reload}>
         Refresh payment
+      </button>
+    </article>
+  );
+}
+function AdminStatusManager({ g, path, a, reload }) {
+  const choices = adminStatusChoices(g),
+    canRequestCancel = adminCancellationAvailable(g);
+  const [selected, setSelected] = useState("");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const valid = choices.includes(selected);
+  return (
+    <article className="buyer-panel admin-status-manager">
+      <div className="admin-status-header">
+        <div>
+          <h2>Update order status</h2>
+          <p className="muted">Seller-group fulfilment</p>
+        </div>
+        <StatusBadge value={g.status} />
+      </div>
+      <p className={choices.length ? "muted" : "notice"}>
+        {adminStatusExplanation(g)}
+      </p>
+      <Feedback a={a} />
+      {choices.length > 0 && (
+        <form
+          className="buyer-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = values(e);
+            if (
+              valid &&
+              window.confirm(
+                "Set this seller order to " + label(selected) + "?",
+              )
+            )
+              a.run(
+                path,
+                () =>
+                  adminSelectedFulfilment(
+                    g,
+                    selected,
+                    f.reason,
+                    f.carrier,
+                    f.tracking,
+                  ),
+                () => {
+                  setSelected("");
+                  reload();
+                },
+              );
+          }}
+        >
+          <label>
+            Order status
+            <select
+              name="status"
+              aria-label="Order status"
+              value={selected}
+              onChange={(e) => setSelected(e.target.value)}
+              required
+              disabled={a.busy}
+            >
+              <option value="">Select new status</option>
+              {choices.map((status) => (
+                <option key={status} value={status}>
+                  {status[0].toUpperCase() + status.slice(1)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected === "dispatched" && (
+            <>
+              <Field name="carrier" title="Carrier" maxLength={120} />
+              <Field
+                name="tracking"
+                title="Tracking reference (optional)"
+                maxLength={120}
+                required={false}
+              />
+            </>
+          )}
+          {selected === "delivered" && (
+            <p className="notice">
+              Record delivered only after actual receipt or collection.
+              Intermediate statuses will not be fabricated.
+            </p>
+          )}
+          <label>
+            Audit reason
+            <textarea name="reason" required maxLength={500} />
+          </label>
+          <button type="submit" className="primary" disabled={!valid || a.busy}>
+            Save status
+          </button>
+        </form>
+      )}
+      {canRequestCancel && (
+        <div className="admin-cancel-panel">
+          <h3>Cancellation</h3>
+          <p className="muted">
+            An unpaid group may be cancelled before fulfilment progresses. The
+            server checks for existing payments and external checkout references
+            before releasing stock.
+          </p>
+          {!cancelOpen ? (
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setCancelOpen(true)}
+              disabled={a.busy}
+            >
+              Request cancellation
+            </button>
+          ) : (
+            <form
+              className="buyer-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = values(e);
+                if (
+                  window.confirm(
+                    "Cancel this seller group and release its reserved stock if eligible?",
+                  )
+                )
+                  a.run(
+                    "/admin/orders/" + enc(g.id) + "/cancel",
+                    () => adminCancellation(g, f.reason),
+                    () => {
+                      setCancelOpen(false);
+                      reload();
+                    },
+                  );
+              }}
+            >
+              <label>
+                Cancellation reason
+                <textarea name="reason" required maxLength={500} />
+              </label>
+              <div className="admin-cancel-actions">
+                <button className="primary" disabled={a.busy}>
+                  Confirm cancellation
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={a.busy}
+                  onClick={() => setCancelOpen(false)}
+                >
+                  Go back
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+      <button
+        type="button"
+        className="secondary"
+        onClick={reload}
+        disabled={a.busy}
+      >
+        Refresh order status
       </button>
     </article>
   );
@@ -1153,91 +1215,48 @@ function OrderDetail() {
   return (
     <>
       <Link to="/admin/orders">← Orders</Link>
-      <h1>Order fulfilment oversight</h1>
+      <h1>Manage seller order</h1>
       <Read s={s}>
-        {({ group: g }) => {
-          const next = adminNext(g);
-          return (
-            <>
-              <article className="buyer-panel">
-                <p className="seller-state">{label(g.status)}</p>
-                <p>
-                  {label(g.fulfillment_method)} ·{" "}
-                  {g.payment_eligible
-                    ? "Verified eligible payment"
-                    : "Payment not eligible"}
+        {({ group: g }) => (
+          <>
+            <AdminStatusManager
+              key={g.id + ":" + g.status}
+              g={g}
+              path={path}
+              a={a}
+              reload={s.reload}
+            />
+            <article className="buyer-panel">
+              <h2>Order details</h2>
+              <p>
+                {label(g.fulfillment_method)} ·{" "}
+                {g.payment_eligible
+                  ? "Verified eligible payment"
+                  : "Payment not eligible"}
+              </p>
+              <p>Seller group total: {money(g.total)}</p>
+              {g.items?.map((i) => (
+                <p key={i.id}>
+                  {i.product_name} × {i.quantity} — {money(i.line_total)}
                 </p>
-                <p>Seller group total: {money(g.total)}</p>
-                {g.items?.map((i) => (
-                  <p key={i.id}>
-                    {i.product_name} × {i.quantity} — {money(i.line_total)}
-                  </p>
-                ))}
-                {g.shipment && (
-                  <p>
-                    Carrier: {g.shipment.carrier} · Tracking:{" "}
-                    {g.shipment.tracking_reference || "—"}
-                  </p>
-                )}
-                <h3>Status history</h3>
-                {g.history?.map((h, i) => (
-                  <p key={i}>
-                    {label(h.to_status)} · {date(h.changed_at)} ·{" "}
-                    {h.reason || "—"}
-                  </p>
-                ))}
-              </article>
-              <Payment orderId={g.order_id} refresh={s.reload} />
-              <article className="buyer-panel">
-                <h2>Administrative transition</h2>
+              ))}
+              {g.shipment && (
                 <p>
-                  Use only for justified intervention. Delivery must reflect
-                  actual receipt; use fictional shipment data only for sandbox
-                  tests.
+                  Carrier: {g.shipment.carrier} · Tracking:{" "}
+                  {g.shipment.tracking_reference || "—"}
                 </p>
-                <Feedback a={a} />
-                {next ? (
-                  <form
-                    className="buyer-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const f = values(e);
-                      if (window.confirm("Move order to " + next + "?"))
-                        a.run(
-                          path,
-                          () =>
-                            adminFulfilment(g, f.reason, f.carrier, f.tracking),
-                          s.reload,
-                        );
-                    }}
-                  >
-                    <p>
-                      Next status: <strong>{label(next)}</strong>
-                    </p>
-                    {next === "dispatched" && (
-                      <>
-                        <Field name="carrier" title="Carrier" maxLength={120} />
-                        <Field
-                          name="tracking"
-                          title="Tracking reference"
-                          maxLength={120}
-                          required={false}
-                        />
-                      </>
-                    )}
-                    <label>
-                      Audit reason
-                      <textarea name="reason" required maxLength={500} />
-                    </label>
-                    <button disabled={a.busy}>Apply transition</button>
-                  </form>
-                ) : (
-                  <p>No eligible transition.</p>
-                )}
-              </article>
-            </>
-          );
-        }}
+              )}
+              <h3>Status history</h3>
+              {g.history?.map((h, i) => (
+                <p key={i}>
+                  {label(h.to_status)} · {date(h.changed_at)} ·{" "}
+                  {h.reason || "—"}
+                </p>
+              ))}
+            </article>
+            <Payment orderId={g.order_id} refresh={s.reload} />
+          </>
+        )}
       </Read>
     </>
   );

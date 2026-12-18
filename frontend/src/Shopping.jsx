@@ -1,3 +1,4 @@
+import "./order-management.css";
 import { ManagementTable } from "./ManagementTable.jsx";
 import { Recommendations } from "./Recommendations.jsx";
 import { useBehaviourEvent } from "./useBehaviourEvent.js";
@@ -760,7 +761,7 @@ export function Orders() {
       <h1>My orders</h1>
       <Result state={state}>
         <ManagementTable
-          headers={["Order", "Placed", "Total", "Action"]}
+          headers={["Order", "Placed", "Status", "Total", "Action"]}
           empty={!state.data?.items?.length}
         >
           {(state.data?.items || []).map((o) => (
@@ -771,9 +772,14 @@ export function Orders() {
               <td>
                 {o.placed_at ? new Date(o.placed_at).toLocaleString() : "—"}
               </td>
+              <td>
+                <span className="om-status">
+                  {String(o.status || "").replaceAll("_", " ")}
+                </span>
+              </td>
               <td>{money(o.active_total)}</td>
               <td>
-                <Link to={"/account/orders/" + o.id}>View order</Link>
+                <Link to={"/account/orders/" + o.id}>View / manage order</Link>
               </td>
             </tr>
           ))}
@@ -800,6 +806,144 @@ export function Orders() {
           </button>
         </div>
       </Result>
+    </section>
+  );
+}
+function BuyerOrderManagement({ order, onChange }) {
+  const { user, authenticated } = useAuth(),
+    navigate = useNavigate(),
+    action = useAction();
+  const [selected, setSelected] = useState("");
+  const cart = useResource("/buyer/cart");
+  const options = order.management || {};
+  const choices = [
+    ["edit", "Edit order", options.canEdit],
+    ["cancel", "Cancel order", options.canCancel],
+    ["delete", "Delete order", options.canDelete],
+  ].filter((x) => x[2]);
+  const descriptions = {
+    edit: "This cancels the original unpaid order and restores its items to your empty cart. Update products, quantities, delivery details and fulfilment method at checkout. Current prices and availability will apply; stock is not reserved until checkout.",
+    cancel:
+      "This cancels all remaining pending seller orders and releases their reserved stock. The cancelled order will remain in your order history.",
+    delete:
+      "This cancels any remaining pending seller orders and removes the order from your order history. The marketplace retains the original order and audit records.",
+  };
+  async function confirm() {
+    await action.run(async () => {
+      if (selected === "edit" && readPending(sessionStorage, user.id))
+        throw new Error(
+          "Resolve your saved checkout in the checkout page before editing an order.",
+        );
+      const base = "/buyer/orders/" + encodeURIComponent(order.id);
+      const result = await authenticated(
+        base + (selected === "delete" ? "" : "/" + selected),
+        {
+          method: selected === "delete" ? "DELETE" : "POST",
+          ...(selected === "delete" ? {} : { body: {} }),
+        },
+      );
+      if (
+        result.outcome !==
+        { edit: "returned_to_cart", cancel: "cancelled", delete: "deleted" }[
+          selected
+        ]
+      )
+        throw new Error(
+          "Unexpected order response. Refresh your orders before retrying.",
+        );
+      refresh();
+      if (selected === "edit") navigate("/cart", { replace: true });
+      else if (selected === "delete")
+        navigate("/account/orders", { replace: true });
+      else {
+        setSelected("");
+        onChange();
+      }
+    });
+  }
+  return (
+    <section className="shopping-summary om-panel" aria-label="Manage order">
+      <h2>Manage order</h2>
+      {choices.length ? (
+        <>
+          <p className="muted">
+            Manage your order before payment is started or fulfilment advances.
+          </p>
+          {options.checkoutDisabled && (
+            <p className="notice">
+              Editing is unavailable in the current checkout-disabled
+              environment.
+            </p>
+          )}
+          <div className="om-actions">
+            {choices.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className="secondary"
+                disabled={action.busy}
+                onClick={() => setSelected(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <div className="om-confirm">
+              <h3>{choices.find((x) => x[0] === selected)?.[1]}</h3>
+              <p>{descriptions[selected]}</p>
+              {selected === "edit" &&
+                (cart.loading ||
+                  cart.error ||
+                  !Array.isArray(cart.data?.items) ||
+                  cart.data.items.length > 0) && (
+                  <p className="notice">
+                    {cart.loading
+                      ? "Checking cart…"
+                      : cart.error
+                        ? "Unable to check cart."
+                        : !Array.isArray(cart.data?.items)
+                          ? "Cart unavailable."
+                          : "Your cart must be empty first."}{" "}
+                    <Link to="/cart">View cart</Link>
+                  </p>
+                )}
+              <div className="om-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={
+                    action.busy ||
+                    (selected === "edit" &&
+                      (cart.loading ||
+                        !!cart.error ||
+                        !Array.isArray(cart.data?.items) ||
+                        cart.data.items.length > 0))
+                  }
+                  onClick={confirm}
+                >
+                  {action.busy ? "Working…" : "Confirm " + selected}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={action.busy}
+                  onClick={() => setSelected("")}
+                >
+                  Go back
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="muted">
+          This order cannot be edited or deleted here. If payment has been
+          started or fulfilment is underway, contact the support centre for
+          help.
+        </p>
+      )}
+      <ErrorText error={action.error} />
     </section>
   );
 }
@@ -838,6 +982,7 @@ function OrderPaymentInner({ id }) {
           <div className="shopping-layout">
             <div className="shopping-list">
               <h2>Order {o.reference}</h2>
+              <BuyerOrderManagement order={o} onChange={state.reload} />
               {o.groups?.map((g) => (
                 <article className="shopping-summary" key={g.id}>
                   <h3>Seller order</h3>
@@ -857,53 +1002,61 @@ function OrderPaymentInner({ id }) {
             </div>
             <aside className="shopping-summary">
               <h2>Payment</h2>
-              <h3>{money(payment?.amount ?? o.active_total)}</h3>
-              <p role="status">
-                {paid
-                  ? "Paid — verified by the marketplace"
-                  : payment?.status || "Check current payment status"}
-              </p>
-              {payment?.mode === "test" && (
-                <p className="notice">Sandbox payment — no real money.</p>
-              )}
-              <button
-                className="secondary"
-                disabled={action.busy}
-                onClick={() => call()}
-              >
-                Refresh payment status
-              </button>
-              {!paid && (
+              {o.status === "cancelled" ? (
+                <p className="notice">
+                  Order cancelled. No payment is payable.
+                </p>
+              ) : (
                 <>
-                  <button
-                    className="primary"
-                    disabled={action.busy}
-                    onClick={() => call("/initiate", "POST")}
-                  >
-                    Prepare PayChangu checkout
-                  </button>
-                  {link && (
-                    <a
-                      className="primary"
-                      href={link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open PayChangu checkout ↗
-                    </a>
+                  <h3>{money(payment?.amount ?? o.active_total)}</h3>
+                  <p role="status">
+                    {paid
+                      ? "Paid — verified by the marketplace"
+                      : payment?.status || "Check current payment status"}
+                  </p>
+                  {payment?.mode === "test" && (
+                    <p className="notice">Sandbox payment — no real money.</p>
                   )}
                   <button
                     className="secondary"
                     disabled={action.busy}
-                    onClick={() => call("/verify", "POST")}
+                    onClick={() => call()}
                   >
-                    Verify payment
+                    Refresh payment status
                   </button>
-                  <p className="muted small">
-                    Complete payment in the new tab, then return here and
-                    verify. Do not pay twice if confirmation is pending. The
-                    payment page alone does not mark an order paid.
-                  </p>
+                  {!paid && (
+                    <>
+                      <button
+                        className="primary"
+                        disabled={action.busy}
+                        onClick={() => call("/initiate", "POST")}
+                      >
+                        Prepare PayChangu checkout
+                      </button>
+                      {link && (
+                        <a
+                          className="primary"
+                          href={link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open PayChangu checkout ↗
+                        </a>
+                      )}
+                      <button
+                        className="secondary"
+                        disabled={action.busy}
+                        onClick={() => call("/verify", "POST")}
+                      >
+                        Verify payment
+                      </button>
+                      <p className="muted small">
+                        Complete payment in the new tab, then return here and
+                        verify. Do not pay twice if confirmation is pending. The
+                        payment page alone does not mark an order paid.
+                      </p>
+                    </>
+                  )}
                 </>
               )}
             </aside>

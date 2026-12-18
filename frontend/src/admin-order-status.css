@@ -1,0 +1,58 @@
+.admin-status-manager {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.admin-status-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.admin-status-header h2,
+.admin-status-header p,
+.admin-status-manager h3 {
+  margin: 0;
+}
+.admin-status-header p {
+  margin-top: 0.3rem;
+}
+.admin-cancel-panel {
+  display: grid;
+  gap: 0.65rem;
+  border-top: 1px solid #deded8;
+  padding-top: 1rem;
+}
+.admin-cancel-panel p {
+  margin: 0;
+}
+.admin-cancel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.admin-status-manager button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+.management-table a.admin-status-link {
+  display: inline-block;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #14243b;
+  border-radius: 6px;
+  color: #14243b;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.management-table a.admin-status-link:hover {
+  background: #14243b;
+  color: white;
+  text-decoration: none;
+}
+@media (max-width: 500px) {
+  .admin-status-header {
+    flex-wrap: wrap;
+  }
+}

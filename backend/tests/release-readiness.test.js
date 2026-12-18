@@ -5,17 +5,17 @@ import {
   REQUIRED_MIGRATION,
 } from "../src/db/release-readiness.js";
 import { verifyReleaseAPI } from "../scripts/verify-release-api.js";
-const versions = Array.from({ length: 25 }, (_, i) => ({ version: i + 1 }));
-test("release readiness requires every migration through admin directory 025", async () => {
-  assert.equal(REQUIRED_MIGRATION, 25);
+const versions = Array.from({ length: 27 }, (_, i) => ({ version: i + 1 }));
+test("release readiness requires every migration through administrator status selection 027", async () => {
+  assert.equal(REQUIRED_MIGRATION, 27);
   assert.deepEqual(
     await verifyReleaseMigrations({
       query: async (sql, args) => {
-        assert.deepEqual(args, [25]);
+        assert.deepEqual(args, [27]);
         return { rows: versions };
       },
     }),
-    { migration: 25 },
+    { migration: 27 },
   );
 });
 test("missing or duplicate migration cannot pass readiness", async () => {

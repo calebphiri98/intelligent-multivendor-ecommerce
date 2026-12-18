@@ -11,6 +11,7 @@ const protectedTables = [
   "cart_items",
   "wishlist_items",
   "orders",
+  "buyer_hidden_orders",
   "seller_orders",
   "order_items",
   "order_status_history",
@@ -37,6 +38,7 @@ const protectedTables = [
   "ml_live_ratings",
 ];
 const expectedFunctions = [
+  "marketplace.manage_buyer_order(uuid,uuid,text)",
   "marketplace.admin_user_directory(uuid,text,text,text,integer,integer)",
   "marketplace.admin_account_decision(uuid,uuid,text,text,timestamptz)",
   "marketplace.admin_delete_category(uuid,uuid,text,text)",
