@@ -1,3 +1,4 @@
+import { ManagementTable } from "./ManagementTable.jsx";
 import { Recommendations } from "./Recommendations.jsx";
 import { useBehaviourEvent } from "./useBehaviourEvent.js";
 import { GroupTracking } from "./BuyerAccount.jsx";
@@ -758,26 +759,25 @@ export function Orders() {
     <section className="section">
       <h1>My orders</h1>
       <Result state={state}>
-        {state.data?.items?.length ? (
-          <div className="shopping-list">
-            {state.data.items.map((o) => (
-              <article className="order-row" key={o.id}>
-                <div>
-                  <h3>Order {o.reference}</h3>
-                  <p className="muted">
-                    {o.placed_at ? new Date(o.placed_at).toLocaleString() : ""}
-                  </p>
-                </div>
-                <strong>{money(o.active_total)}</strong>
-                <Link className="secondary" to={"/account/orders/" + o.id}>
-                  View order
-                </Link>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p>No orders on this page.</p>
-        )}
+        <ManagementTable
+          headers={["Order", "Placed", "Total", "Action"]}
+          empty={!state.data?.items?.length}
+        >
+          {(state.data?.items || []).map((o) => (
+            <tr key={o.id}>
+              <td>
+                <strong>Order {o.reference}</strong>
+              </td>
+              <td>
+                {o.placed_at ? new Date(o.placed_at).toLocaleString() : "—"}
+              </td>
+              <td>{money(o.active_total)}</td>
+              <td>
+                <Link to={"/account/orders/" + o.id}>View order</Link>
+              </td>
+            </tr>
+          ))}
+        </ManagementTable>
         <div className="pagination">
           <button
             className="secondary"

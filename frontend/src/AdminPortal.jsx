@@ -1,3 +1,5 @@
+import { ManagementDirectory } from "./ManagementDirectory.jsx";
+import { ManagementTable, StatusBadge } from "./ManagementTable.jsx";
 import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
 import { Readiness } from "./Readiness.jsx";
 import { sandboxCategory } from "./discovery.js";
@@ -454,26 +456,27 @@ function StatusFilter({ status, setStatus, setOffset, options }) {
     </label>
   );
 }
-function RecordList({ kind, title, states, initial = "", render }) {
+function RecordList({ kind, title, states, headers, render }) {
   const [offset, setOffset] = useState(0),
-    [status, setStatus] = useState(initial),
+    [status, setStatus] = useState(""),
     s = useRead(pagePath("/admin/" + kind, offset, status ? { status } : {}));
   return (
     <>
       <h1>{title}</h1>
-      <StatusFilter
-        status={status}
-        setStatus={setStatus}
-        setOffset={setOffset}
-        options={states}
-      />
+      <div className="management-toolbar">
+        <StatusFilter
+          status={status}
+          setStatus={setStatus}
+          setOffset={setOffset}
+          options={states}
+        />
+      </div>
       <Read s={s}>
         {(d) => (
           <>
-            {!d.items.length && (
-              <p className="status">No records on this page.</p>
-            )}
-            {d.items.map(render)}
+            <ManagementTable headers={headers} empty={!d.items.length}>
+              {d.items.map(render)}
+            </ManagementTable>
             <Pager offset={offset} setOffset={setOffset} more={d.hasMore} />
           </>
         )}
@@ -532,19 +535,21 @@ function Sellers() {
       kind="sellers"
       title="Seller management"
       states={["pending", "approved", "rejected", "suspended"]}
-      initial="pending"
-      render={(s) => (
-        <article className="order-row" key={s.id}>
-          <div>
-            <strong>{s.business_name}</strong>
-            <p>
-              {s.district} · {label(s.status)}
-            </p>
-          </div>
-          <Link className="secondary" to={"/admin/sellers/" + s.id}>
-            Review seller
-          </Link>
-        </article>
+      headers={["Business", "District", "Status", "Action"]}
+      render={(r) => (
+        <tr key={r.id}>
+          <td>
+            <strong>{r.business_name}</strong>
+            <small>{r.contact_email}</small>
+          </td>
+          <td>{r.district}</td>
+          <td>
+            <StatusBadge value={r.status} />
+          </td>
+          <td>
+            <Link to={"/admin/sellers/" + r.id}>Review seller</Link>
+          </td>
+        </tr>
       )}
     />
   );
@@ -560,8 +565,8 @@ function SellerDetail() {
         {({ seller: r }) => (
           <>
             <h1>{r.business_name}</h1>
-            <article className="buyer-panel">
-              <p className="seller-state">{label(r.status)}</p>
+            <article className="management-detail">
+              <StatusBadge value={r.status} />
               <p>{r.description || "No description"}</p>
               <dl>
                 <dt>District</dt>
@@ -813,49 +818,164 @@ function SandboxReview({ category, reload }) {
 }
 function Categories() {
   const s = useRead("/admin/category-supervision"),
-    [q, setQ] = useState("");
+    [q, setQ] = useState(""),
+    [status, setStatus] = useState(""),
+    [selected, setSelected] = useState(null),
+    [reason, setReason] = useState("");
+  const a = useAction();
   return (
     <>
       <h1>Categories</h1>
-      <p>
-        Categories are created by approved sellers. Administrators can correct
-        names or deactivate inappropriate categories.
+      <p className="muted">
+        Manage seller-created categories. Deactivate categories that are still
+        in use.
       </p>
-      <label>
-        Search categories
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search name or seller"
-        />
-      </label>
+      <div className="management-toolbar">
+        <label className="management-search">
+          Search categories
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Name, slug or seller"
+          />
+        </label>
+        <label>
+          Status
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">All statuses</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </label>
+      </div>
+      <Feedback a={a} />
       <Read s={s}>
-        {(d) => (
-          <>
-            {d.items.filter(sandboxCategory).map((c) => (
-              <SandboxReview key={c.id} category={c} reload={s.reload} />
-            ))}
-            {d.items
-              .filter((c) =>
-                [c.name, c.creator_name, c.slug].some((v) =>
-                  String(v || "")
-                    .toLowerCase()
-                    .includes(q.trim().toLowerCase()),
-                ),
-              )
-              .map((c) => (
-                <div key={c.id + ":" + c.name + ":" + c.active}>
-                  <p className="muted">
-                    Created by:{" "}
-                    {c.creator_name || "Legacy category — creator not recorded"}{" "}
-                    · {c.product_count} associated products
-                  </p>
-                  <CategoryRow c={c} reload={s.reload} />
-                </div>
+        {(d) => {
+          const rows = d.items.filter(
+            (c) =>
+              (!status || String(c.active) === status) &&
+              [c.name, c.creator_name, c.slug].some((v) =>
+                String(v || "")
+                  .toLowerCase()
+                  .includes(q.trim().toLowerCase()),
+              ),
+          );
+          return (
+            <>
+              {d.items.filter(sandboxCategory).map((c) => (
+                <SandboxReview key={c.id} category={c} reload={s.reload} />
               ))}
-          </>
-        )}
+              <ManagementTable
+                headers={[
+                  "Category",
+                  "Created by",
+                  "Products",
+                  "Status",
+                  "Actions",
+                ]}
+                empty={!rows.length}
+              >
+                {rows.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <strong>{c.name}</strong>
+                      <small>{c.slug}</small>
+                    </td>
+                    <td>{c.creator_name || "Legacy category"}</td>
+                    <td>{c.product_count}</td>
+                    <td>
+                      <StatusBadge value={c.active ? "active" : "inactive"} />
+                    </td>
+                    <td>
+                      <div className="management-actions">
+                        <button
+                          className="secondary"
+                          onClick={() => {
+                            setSelected({ c, action: "edit" });
+                            setReason("");
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          className="management-danger"
+                          disabled={Number(c.product_count) > 0 || a.busy}
+                          onClick={() => {
+                            setSelected({ c, action: "delete" });
+                            setReason("");
+                          }}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </ManagementTable>
+            </>
+          );
+        }}
       </Read>
+      {selected?.action === "edit" && (
+        <section className="management-decision">
+          <h2>Edit {selected.c.name}</h2>
+          <CategoryRow
+            key={selected.c.id}
+            c={selected.c}
+            reload={() => {
+              setSelected(null);
+              s.reload();
+            }}
+          />
+          <button className="secondary" onClick={() => setSelected(null)}>
+            Close editor
+          </button>
+        </section>
+      )}
+      {selected?.action === "delete" && (
+        <form
+          className="buyer-form management-decision"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (window.confirm("Permanently delete this unused category?"))
+              a.run(
+                "/admin/buyers/category/" + enc(selected.c.id) + "/delete",
+                { slug: selected.c.slug, reason },
+                () => {
+                  setSelected(null);
+                  s.reload();
+                },
+              );
+          }}
+        >
+          <h2>Delete {selected.c.name}</h2>
+          <p>
+            Only unused categories without dependent records can be removed.
+          </p>
+          <label>
+            Reason
+            <textarea
+              required
+              minLength={5}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </label>
+          <div className="management-actions">
+            <button className="management-danger" disabled={a.busy}>
+              Confirm deletion
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setSelected(null)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
     </>
   );
 }
@@ -865,17 +985,20 @@ function Products() {
       kind="products"
       title="Product moderation"
       states={["draft", "pending", "published", "rejected", "archived"]}
-      initial="pending"
+      headers={["Product", "Status", "Action"]}
       render={(p) => (
-        <article className="order-row" key={p.id}>
-          <div>
+        <tr key={p.id}>
+          <td>
             <strong>{p.name}</strong>
-            <p>{label(p.status)}</p>
-          </div>
-          <Link className="secondary" to={"/admin/products/" + p.id}>
-            Review product
-          </Link>
-        </article>
+            <small>{p.brand || ""}</small>
+          </td>
+          <td>
+            <StatusBadge value={p.status} />
+          </td>
+          <td>
+            <Link to={"/admin/products/" + p.id}>Review product</Link>
+          </td>
+        </tr>
       )}
     />
   );
@@ -891,8 +1014,8 @@ function ProductDetail() {
         {({ product: p }) => (
           <>
             <h1>{p.name}</h1>
-            <article className="buyer-panel">
-              <p className="seller-state">{label(p.status)}</p>
+            <article className="management-detail">
+              <StatusBadge value={p.status} />
               <p>{p.description || "No description"}</p>
               <p>Brand: {p.brand || "—"}</p>
               <p>
@@ -952,21 +1075,26 @@ function Orders() {
       <Read s={s}>
         {(d) => (
           <>
-            {!d.items.length && <p>No orders.</p>}
-            {d.items.map((g) => (
-              <article className="order-row" key={g.id}>
-                <div>
-                  <strong>Order {g.reference}</strong>
-                  <p>
-                    {label(g.status)} · {date(g.placed_at)}
-                  </p>
-                </div>
-                <strong>{money(g.total)}</strong>
-                <Link className="secondary" to={"/admin/orders/" + g.id}>
-                  View group
-                </Link>
-              </article>
-            ))}
+            <ManagementTable
+              headers={["Order", "Placed", "Status", "Total", "Action"]}
+              empty={!d.items.length}
+            >
+              {d.items.map((g) => (
+                <tr key={g.id}>
+                  <td>
+                    <strong>Order {g.reference}</strong>
+                  </td>
+                  <td>{date(g.placed_at)}</td>
+                  <td>
+                    <StatusBadge value={g.status} />
+                  </td>
+                  <td>{money(g.total)}</td>
+                  <td>
+                    <Link to={"/admin/orders/" + g.id}>View group</Link>
+                  </td>
+                </tr>
+              ))}
+            </ManagementTable>
             <Pager
               offset={offset}
               setOffset={setOffset}
@@ -1161,7 +1289,7 @@ function ReviewRow({ r, reload }) {
 }
 function Reviews() {
   const [offset, setOffset] = useState(0),
-    [status, setStatus] = useState("pending"),
+    [status, setStatus] = useState(""),
     s = useRead(pagePath("/admin/reviews", offset, status ? { status } : {}));
   return (
     <>
@@ -1425,7 +1553,7 @@ function RecommendationMetrics() {
 function Workspace() {
   const links = [
     ["/admin", "Overview"],
-    ["/admin/buyers", "Buyers"],
+    ["/admin/buyers", "Users"],
     ["/admin/sellers", "Sellers"],
     ["/admin/categories", "Categories"],
     ["/admin/products", "Product moderation"],
@@ -1453,7 +1581,7 @@ function Workspace() {
       <div className="buyer-content">
         <Routes>
           <Route index element={<Report overview />} />
-          <Route path="buyers" element={<BuyerAccess />} />
+          <Route path="buyers" element={<ManagementDirectory />} />
           <Route path="sellers" element={<Sellers />} />
           <Route path="sellers/:id" element={<SellerDetail />} />
           <Route path="categories" element={<Categories />} />

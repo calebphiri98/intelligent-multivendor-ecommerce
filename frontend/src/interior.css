@@ -939,3 +939,244 @@
     width: 100%;
   }
 }
+
+/* Compact, consistent management workspaces. Storefront cards are deliberately untouched. */
+.omni-inner-page .omni-workspace .buyer-content {
+  background: #fff;
+  border: 1px solid #e2e6ea;
+  border-radius: 8px;
+  gap: 14px;
+  padding: clamp(14px, 2vw, 28px);
+}
+.omni-inner-page .omni-workspace .buyer-content > h1,
+.management-heading h1 {
+  font-family: inherit;
+  font-size: clamp(1.45rem, 2.6vw, 2rem);
+  letter-spacing: -0.035em;
+  margin: 0;
+  color: #14243b;
+  font-weight: 650;
+}
+.management-heading p {
+  color: #586575;
+  margin: 7px 0 0;
+}
+.omni-inner-page .omni-workspace .buyer-content .order-row,
+.omni-inner-page
+  .omni-workspace
+  .buyer-content
+  > .buyer-panel:not(.buyer-form):not(.sandbox-review),
+.omni-inner-page .omni-workspace .buyer-content > .shopping-list .order-row {
+  border: 0;
+  border-bottom: 1px solid #e1e5e9;
+  border-radius: 0;
+  background: transparent;
+  padding: 12px 0;
+  margin: 0;
+  box-shadow: none;
+}
+.omni-inner-page .omni-workspace .buyer-content .order-row p {
+  margin: 4px 0;
+  font-size: 0.87rem;
+  color: #566475;
+}
+.omni-inner-page .omni-workspace .buyer-content .buyer-form.buyer-panel {
+  background: #fafbfc;
+  border-radius: 6px;
+  padding: 16px;
+}
+.omni-inner-page .omni-workspace .buyer-content .seller-metrics {
+  gap: 10px;
+}
+.omni-inner-page .omni-workspace .buyer-content .seller-metrics .buyer-panel {
+  padding: 14px;
+  border-radius: 6px;
+}
+.management-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid #e1e5e9;
+}
+.management-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #435163;
+  min-width: 0;
+}
+.management-toolbar .management-search {
+  flex: 1 1 230px;
+}
+.management-toolbar :is(input, select) {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #c9d2db;
+  border-radius: 5px;
+  padding: 8px 11px;
+  background: white;
+  color: #14243b;
+  font: inherit;
+}
+.management-toolbar button {
+  min-height: 40px;
+  margin: 0;
+}
+.management-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid #e1e5e9;
+  border-radius: 6px;
+}
+.management-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+  min-width: 440px;
+  line-height: 1.45;
+}
+.management-table th {
+  padding: 11px 14px;
+  background: #f5f6f8;
+  color: #536174;
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-align: left;
+  white-space: nowrap;
+}
+.management-table td {
+  padding: 11px 14px;
+  vertical-align: middle;
+  border-top: 1px solid #e5e8eb;
+  overflow-wrap: anywhere;
+}
+.management-table td:first-child {
+  min-width: 130px;
+}
+.management-table tbody tr:hover {
+  background: #f9fafb;
+}
+.management-table td small {
+  display: block;
+  color: #5c697a;
+  margin-top: 3px;
+}
+.management-table a {
+  color: #254b75;
+  font-weight: 600;
+  text-decoration: none;
+}
+.management-table a:hover {
+  text-decoration: underline;
+}
+.management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.management-actions :is(button, a) {
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+.management-actions button {
+  padding: 7px 10px;
+  min-height: 32px;
+}
+.management-status {
+  display: inline-block;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #eceff2;
+  color: #455365;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+.management-status:is(
+  .status-active,
+  .status-approved,
+  .status-published,
+  .status-delivered
+) {
+  background: #e6f3eb;
+  color: #21613e;
+}
+.management-status:is(.status-pending, .status-processing, .status-confirmed) {
+  background: #fff3d9;
+  color: #795119;
+}
+.management-status:is(.status-suspended, .status-rejected, .status-cancelled) {
+  background: #fce9e8;
+  color: #963b36;
+}
+.omni-inner-page button.management-danger {
+  background: #fff;
+  color: #a33232;
+  border: 1px solid #dbb0b0;
+  border-radius: 5px;
+}
+.omni-inner-page button.management-danger:hover:not(:disabled) {
+  background: #fff1f0;
+}
+.management-empty {
+  padding: 20px;
+  margin: 0;
+  color: #586575;
+}
+.management-decision,
+.management-detail {
+  padding: 16px 0;
+  border-top: 1px solid #dfe4e9;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.management-detail dl {
+  display: grid;
+  grid-template-columns: minmax(110px, 150px) minmax(0, 1fr);
+  gap: 0;
+  margin: 16px 0;
+  border: 1px solid #e1e5e9;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.management-detail dt,
+.management-detail dd {
+  margin: 0;
+  padding: 11px 14px;
+  border-bottom: 1px solid #e1e5e9;
+}
+.management-detail dt {
+  font-weight: 600;
+  background: #f6f7f9;
+  color: #435163;
+}
+.management-detail .seller-images {
+  margin: 10px 0 18px;
+}
+@media (max-width: 600px) {
+  .management-toolbar label {
+    flex: 1 1 130px;
+  }
+  .management-table td,
+  .management-table th {
+    padding: 9px 10px;
+  }
+  .management-detail dl {
+    grid-template-columns: 1fr;
+  }
+  .management-detail dd {
+    padding-top: 7px;
+  }
+  .omni-inner-page .omni-workspace .buyer-content {
+    padding: 12px;
+  }
+}

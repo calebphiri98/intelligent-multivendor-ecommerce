@@ -1,3 +1,4 @@
+import { ManagementTable, StatusBadge } from "./ManagementTable.jsx";
 import { WorkspaceNavigation } from "./WorkspaceNavigation.jsx";
 import { AccountSecurity } from "./AccountSecurity.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -420,22 +421,25 @@ function ProductList() {
       <Read s={s}>
         {(d) => (
           <>
-            {!d.items.length && (
-              <p className="status">No products on this page.</p>
-            )}
-            {d.items.map((p) => (
-              <article className="order-row" key={p.id}>
-                <div>
-                  <strong>{p.name}</strong>
-                  <p className="muted">
-                    {label(p.status)} · {p.skus?.length || 0} variants
-                  </p>
-                </div>
-                <Link className="secondary" to={"/seller/products/" + p.id}>
-                  Manage product
-                </Link>
-              </article>
-            ))}
+            <ManagementTable
+              headers={["Product", "Status", "Variants", "Action"]}
+              empty={!d.items.length}
+            >
+              {d.items.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <strong>{p.name}</strong>
+                  </td>
+                  <td>
+                    <StatusBadge value={p.status} />
+                  </td>
+                  <td>{p.skus?.length || 0}</td>
+                  <td>
+                    <Link to={"/seller/products/" + p.id}>Manage product</Link>
+                  </td>
+                </tr>
+              ))}
+            </ManagementTable>
             <Pager offset={offset} setOffset={setOffset} more={d.hasMore} />
           </>
         )}
@@ -1011,23 +1015,26 @@ function OrderList() {
       <Read s={s}>
         {(d) => (
           <>
-            {!d.items.length && (
-              <p className="status">No orders on this page.</p>
-            )}
-            {d.items.map((g) => (
-              <article className="order-row" key={g.id}>
-                <div>
-                  <strong>Order {g.reference}</strong>
-                  <p>
-                    {label(g.status)} · {date(g.placed_at)}
-                  </p>
-                </div>
-                <strong>{money(g.total)}</strong>
-                <Link className="secondary" to={"/seller/orders/" + g.id}>
-                  View order
-                </Link>
-              </article>
-            ))}
+            <ManagementTable
+              headers={["Order", "Placed", "Status", "Total", "Action"]}
+              empty={!d.items.length}
+            >
+              {d.items.map((g) => (
+                <tr key={g.id}>
+                  <td>
+                    <strong>Order {g.reference}</strong>
+                  </td>
+                  <td>{date(g.placed_at)}</td>
+                  <td>
+                    <StatusBadge value={g.status} />
+                  </td>
+                  <td>{money(g.total)}</td>
+                  <td>
+                    <Link to={"/seller/orders/" + g.id}>View order</Link>
+                  </td>
+                </tr>
+              ))}
+            </ManagementTable>
             <Pager
               offset={offset}
               setOffset={setOffset}
@@ -1358,7 +1365,8 @@ function Case() {
   );
 }
 function Categories() {
-  const cats = useRead("/categories", true);
+  const cats = useRead("/categories", true),
+    [q, setQ] = useState("");
   return (
     <>
       <h1>Categories</h1>
@@ -1368,9 +1376,37 @@ function Categories() {
           <>
             <CategoryCreator onCreated={cats.reload} />
             <h2>Available categories</h2>
-            {d.items.map((c) => (
-              <p key={c.id}>{c.name}</p>
-            ))}
+            <div className="management-toolbar">
+              <label className="management-search">
+                Search categories
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Category name"
+                />
+              </label>
+            </div>
+            <ManagementTable
+              headers={["Category", "Slug"]}
+              empty={
+                !d.items.some((c) =>
+                  c.name.toLowerCase().includes(q.trim().toLowerCase()),
+                )
+              }
+            >
+              {d.items
+                .filter((c) =>
+                  c.name.toLowerCase().includes(q.trim().toLowerCase()),
+                )
+                .map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <strong>{c.name}</strong>
+                    </td>
+                    <td>{c.slug}</td>
+                  </tr>
+                ))}
+            </ManagementTable>
           </>
         )}
       </Read>
